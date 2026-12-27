@@ -20,7 +20,9 @@ const PUBLIC_FILES = [
   "data.js",
   "app.js",
   "admin.js",
-  "effects.js"
+  "effects.js",
+  "robots.txt",
+  "sitemap.xml"
 ];
 
 const PUBLIC_DIRS = ["assets", "uploads"];

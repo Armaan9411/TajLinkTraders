@@ -203,7 +203,7 @@
   function renderSettings() {
     const s = state.settings;
     const soc = s.socials || {};
-    document.title = `${s.businessName} — ${s.tagline}`;
+    document.title = `${s.businessName} | Authentic Indian Handicrafts & Home Decor`;
     $("#headerBrandName").textContent = s.businessName;
     $("#footerBrandName").textContent = s.businessName;
     $("#contactCardTitle").textContent = s.businessName;
@@ -498,7 +498,7 @@
         return `
         <article class="product-card" data-prod-id="${esc(p.id)}">
           <div class="product-media" data-open-prod="${esc(p.id)}">
-            <img src="${esc(p.image)}" alt="${esc(p.name)}" loading="lazy" onerror="this.src='assets/images/placeholder-marble.svg'" />
+            <img src="${esc(p.image)}" alt="${esc(p.name)}${p.subtitle ? " — " + esc(p.subtitle) : ""} handcrafted by ${esc(state.settings.businessName)}" loading="lazy" onerror="this.src='assets/images/placeholder-marble.svg'" />
             <div class="product-badges">
               ${p.badge ? `<span class="prod-tag">${esc(p.badge)}</span>` : ""}
               ${discount >= 10 ? `<span class="prod-tag sale">${discount}% OFF</span>` : ""}
@@ -649,7 +649,7 @@
       <div class="pd-grid">
         <div>
           <div class="pd-img-wrap">
-            <img src="${esc(p.image)}" alt="${esc(p.name)}" onerror="this.src='assets/images/placeholder-marble.svg'" />
+            <img src="${esc(p.image)}" alt="${esc(p.name)}${p.subtitle ? " — " + esc(p.subtitle) : ""} handcrafted by ${esc(state.settings.businessName)}" onerror="this.src='assets/images/placeholder-marble.svg'" />
           </div>
           <div style="display:flex;gap:0.5rem;flex-wrap:wrap;margin-top:0.85rem;">
             <span class="badge-chip badge-jade">${esc(catLabel)}</span>
@@ -961,7 +961,7 @@
           const p = state.products.find((x) => x.id === item.id);
           if (!p) return "";
           return `<div class="cart-item">
-            <img src="${esc(p.image)}" alt="${esc(p.name)}" onerror="this.src='assets/images/placeholder-marble.svg'" />
+            <img src="${esc(p.image)}" alt="${esc(p.name)}${p.subtitle ? " — " + esc(p.subtitle) : ""} handcrafted by ${esc(state.settings.businessName)}" onerror="this.src='assets/images/placeholder-marble.svg'" />
             <div>
               <div style="display:flex;justify-content:space-between;gap:0.5rem;">
                 <strong style="color:var(--jade);font-size:14px;">${esc(p.name)}</strong>
