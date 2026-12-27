@@ -4,7 +4,7 @@
 # ==========================================================================
 
 [build]
-  command = "node build-netlify.js"
+    command = "node build-netlify.js && cp googlecd890c929d71b87a.html dist/"
   publish = "dist"
 
 [functions]
