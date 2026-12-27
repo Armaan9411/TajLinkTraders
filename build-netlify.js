@@ -14,12 +14,15 @@ const DIST = path.join(ROOT, "dist");
 const PUBLIC_FILES = [
   "index.html",
   "admin.html",
+  "account.html",
   "styles.css",
   "admin.css",
+  "account.css",
   "effects.css",
   "data.js",
   "app.js",
   "admin.js",
+  "account.js",
   "effects.js",
   "robots.txt",
   "sitemap.xml"

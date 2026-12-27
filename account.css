@@ -1,0 +1,314 @@
+/* ==========================================================================
+   TAJLINK HANDICRAFT — Customer My Account Page Styles
+   ========================================================================== */
+
+.account-body {
+  min-height: 100vh;
+  background: var(--bg);
+}
+
+.account-main {
+  padding-top: 2rem;
+  padding-bottom: 4rem;
+}
+
+.account-card {
+  background: var(--bg-elev);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-sm);
+  padding: 1.4rem;
+}
+
+.account-loading {
+  max-width: 460px;
+  margin: 4rem auto;
+  text-align: center;
+  color: var(--ink-muted);
+}
+
+.account-gate {
+  display: grid;
+  place-items: center;
+  min-height: 60vh;
+}
+
+.account-gate-card {
+  max-width: 440px;
+  width: 100%;
+  text-align: center;
+  padding: 2rem 1.75rem;
+}
+
+.account-gate-card h1 {
+  font-family: var(--font-display);
+  font-size: 34px;
+  color: var(--jade);
+  margin: 0 0 0.5rem;
+}
+
+.account-gate-card p {
+  font-size: 14px;
+  color: var(--ink-soft);
+  margin: 0 0 1.35rem;
+}
+
+.account-layout {
+  display: grid;
+  grid-template-columns: 270px minmax(0, 1fr);
+  gap: 1.4rem;
+  align-items: start;
+}
+
+.account-sidebar {
+  position: sticky;
+  top: 90px;
+  padding: 1.2rem;
+}
+
+.acc-user-summary {
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+  padding-bottom: 1rem;
+  border-bottom: 1px solid var(--line);
+  margin-bottom: 0.9rem;
+}
+
+.acc-avatar {
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  background: var(--jade);
+  color: var(--brass-light);
+  display: grid;
+  place-items: center;
+  font-size: 20px;
+  font-weight: 700;
+  overflow: hidden;
+  flex-shrink: 0;
+  border: 2px solid rgba(184, 145, 70, 0.45);
+}
+.acc-avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.acc-user-summary strong {
+  display: block;
+  color: var(--jade);
+  font-size: 15px;
+}
+.acc-user-summary small {
+  display: block;
+  color: var(--ink-muted);
+  font-size: 12px;
+  word-break: break-all;
+}
+
+.acc-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+}
+
+.acc-nav-btn {
+  width: 100%;
+  text-align: left;
+  padding: 0.68rem 0.85rem;
+  border-radius: 10px;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--ink-soft);
+  transition: all var(--transition);
+}
+.acc-nav-btn:hover {
+  background: var(--bg-warm);
+  color: var(--jade);
+}
+.acc-nav-btn.active {
+  background: var(--jade);
+  color: var(--ink-inv);
+}
+
+.acc-section-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.8rem;
+  flex-wrap: wrap;
+  margin-bottom: 1.15rem;
+}
+.acc-section-head h2 {
+  font-family: var(--font-display);
+  font-size: 30px;
+  color: var(--jade);
+  margin: 0;
+}
+
+.acc-address-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+}
+
+.acc-addr-card {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 1rem;
+  background: var(--bg);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+.acc-addr-card.default-addr {
+  border-color: var(--brass);
+  background: var(--bg-elev);
+}
+
+.acc-order-card {
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 1.1rem;
+  background: var(--bg-elev);
+  margin-bottom: 1rem;
+  box-shadow: var(--shadow-sm);
+}
+
+.acc-order-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.65rem;
+  flex-wrap: wrap;
+  padding-bottom: 0.75rem;
+  border-bottom: 1px solid var(--line);
+}
+
+.acc-order-items {
+  display: flex;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+  margin: 0.85rem 0;
+}
+
+.acc-order-thumb {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 0.45rem 0.65rem;
+  font-size: 12.5px;
+}
+.acc-order-thumb img {
+  width: 44px;
+  height: 44px;
+  border-radius: 8px;
+  object-fit: cover;
+  background: var(--bg-warm);
+}
+
+/* Visual Order Tracking Timeline */
+.track-timeline {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 0.45rem;
+  margin: 1rem 0 1.25rem;
+}
+
+.tl-step {
+  text-align: center;
+  padding: 0.65rem 0.35rem;
+  border-radius: 10px;
+  background: var(--bg-warm);
+  color: var(--ink-muted);
+  font-size: 11px;
+  font-weight: 600;
+  border: 1px solid transparent;
+}
+.tl-step .tl-dot {
+  width: 24px;
+  height: 24px;
+  margin: 0 auto 0.35rem;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: rgba(28, 25, 23, 0.1);
+  font-size: 12px;
+}
+.tl-step.done {
+  background: var(--ok-soft);
+  color: var(--ok);
+}
+.tl-step.done .tl-dot {
+  background: var(--ok);
+  color: #fff;
+}
+.tl-step.current {
+  background: var(--jade);
+  color: var(--ink-inv);
+  border-color: var(--brass);
+}
+.tl-step.current .tl-dot {
+  background: var(--brass-light);
+  color: var(--jade);
+}
+
+.tl-log {
+  border-left: 2px solid var(--brass);
+  padding-left: 1rem;
+  margin: 0.75rem 0 0;
+}
+.tl-log-item {
+  margin-bottom: 0.7rem;
+  font-size: 13px;
+}
+.tl-log-item strong {
+  color: var(--jade);
+}
+.tl-log-item small {
+  display: block;
+  color: var(--ink-muted);
+  font-size: 11.5px;
+}
+
+.acc-wish-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1rem;
+}
+.acc-wish-card {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  overflow: hidden;
+  background: var(--bg-elev);
+}
+.acc-wish-card img {
+  width: 100%;
+  height: 180px;
+  object-fit: cover;
+  background: var(--bg-warm);
+}
+.acc-wish-body {
+  padding: 0.85rem;
+}
+
+@media (max-width: 900px) {
+  .account-layout {
+    grid-template-columns: 1fr;
+  }
+  .account-sidebar {
+    position: static;
+  }
+  .acc-address-grid,
+  .acc-wish-grid {
+    grid-template-columns: 1fr;
+  }
+  .track-timeline {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}

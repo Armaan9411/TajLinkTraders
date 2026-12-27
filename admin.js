@@ -7,8 +7,25 @@
   "use strict";
 
   const TOKEN_KEY = "tajlink_owner_token_v1";
-  const STATUS_FLOW = ["Placed", "Packed", "Shipped", "Delivered"];
-  const ALL_ORDER_STATUSES = ["Placed", "Packed", "Shipped", "Delivered", "Cancelled", "Refunded"];
+  const STATUS_FLOW = [
+    "Order Placed",
+    "Payment Confirmed",
+    "Processing",
+    "Shipped",
+    "Out for Delivery",
+    "Delivered"
+  ];
+  const ALL_ORDER_STATUSES = [
+    "Order Placed",
+    "Payment Confirmed",
+    "Processing",
+    "Shipped",
+    "Out for Delivery",
+    "Delivered",
+    "Cancelled",
+    "Return Requested",
+    "Refunded"
+  ];
   const PAYMENT_STATUSES = ["Pending", "Paid", "Failed", "Refunded"];
   const COURIERS = ["Delhivery", "BlueDart Express", "DTDC", "India Post", "Shiprocket", "XpressBees", "Ecom Express", "Self / Local"];
 
@@ -26,6 +43,7 @@
     orders: [],
     reviews: [],
     tickets: [],
+    customers: [],
     unread: { orders: 0, products: 0, categories: 0, reviews: 0, tickets: 0 },
     stats: {},
     server: {}
@@ -34,6 +52,7 @@
   let activeView = "orders";
   let orderFilter = "all";
   let orderSearch = "";
+  let customerSearch = "";
   let prodSearch = "";
   let prodCatFilter = "all";
   let prodStockFilter = "all";
@@ -165,6 +184,7 @@
     };
 
     setBadge("#navCountOrders", unread.orders);
+    setBadge("#navCountCustomers", (dash.customers || []).length);
     setBadge("#navCountLowStock", unread.products);
     setBadge("#navCountCats", unread.categories);
     setBadge("#navCountReviews", unread.reviews);
@@ -173,6 +193,7 @@
     $$(".admin-nav-btn").forEach((b) => b.classList.toggle("active", b.dataset.view === activeView));
     const titles = {
       orders: "Order Management",
+      customers: "Registered Customers",
       products: "Products & Stock",
       categories: "Categories",
       reviews: "Customer Reviews",
@@ -215,11 +236,135 @@
   function renderView() {
     const box = $("#adminContent");
     if (activeView === "orders") renderOrdersView(box);
+    else if (activeView === "customers") renderCustomersView(box);
     else if (activeView === "products") renderProductsView(box);
     else if (activeView === "categories") renderCategoriesView(box);
     else if (activeView === "reviews") renderReviewsView(box);
     else if (activeView === "tickets") renderTicketsView(box);
     else renderSettingsView(box);
+  }
+
+  /* ================== REGISTERED CUSTOMERS VIEW ================== */
+  function renderCustomersView(box) {
+    const list = dash.customers || [];
+    const q = customerSearch.trim().toLowerCase();
+    const filtered = q
+      ? list.filter((c) => [c.fullName, c.email, c.phone].join(" ").toLowerCase().includes(q))
+      : list;
+
+    box.innerHTML = `
+      <div class="admin-kpis">
+        <div class="akpi"><small>Registered Customers</small><strong>${list.length}</strong></div>
+        <div class="akpi accent"><small>With Orders</small><strong>${list.filter((c) => c.orderCount > 0).length}</strong></div>
+        <div class="akpi"><small>Total Customer Spend</small><strong>${money(list.reduce((s, c) => s + Number(c.totalSpent || 0), 0))}</strong></div>
+      </div>
+
+      <div class="admin-toolbar">
+        <input type="search" class="input-clean" id="custSearchInp" style="min-width:280px;" placeholder="Search by name, Gmail, or phone..." value="${esc(customerSearch)}" />
+        <span style="font-size:12.5px;color:var(--ink-muted);">Showing ${filtered.length} of ${list.length} customer(s)</span>
+      </div>
+
+      <div class="order-card" style="padding:0;overflow:auto;">
+        ${filtered.length
+          ? `<table class="admin-table">
+              <thead>
+                <tr>
+                  <th>Customer</th>
+                  <th>Google Email</th>
+                  <th>Phone</th>
+                  <th>Orders</th>
+                  <th>Total Spent</th>
+                  <th>Last Login</th>
+                  <th></th>
+                </tr>
+              </thead>
+              <tbody>
+                ${filtered
+                  .map(
+                    (c) => `<tr>
+                      <td>
+                        <div style="display:flex;align-items:center;gap:0.55rem;">
+                          ${c.profilePicture
+                            ? `<img src="${esc(c.profilePicture)}" alt="" style="width:30px;height:30px;border-radius:50%;object-fit:cover;" referrerpolicy="no-referrer" />`
+                            : `<div style="width:30px;height:30px;border-radius:50%;background:var(--jade);color:var(--brass-light);display:grid;place-items:center;font-size:12px;font-weight:700;">${esc((c.fullName || "C")[0].toUpperCase())}</div>`
+                          }
+                          <strong>${esc(c.fullName)}</strong>
+                        </div>
+                      </td>
+                      <td>${esc(c.email)}</td>
+                      <td>${esc(c.phone || "—")}</td>
+                      <td><strong>${c.orderCount || 0}</strong></td>
+                      <td>${money(c.totalSpent || 0)}</td>
+                      <td style="font-size:12px;color:var(--ink-muted);">${c.lastLoginAt ? new Date(c.lastLoginAt).toLocaleDateString("en-IN", { dateStyle: "medium" }) : "—"}</td>
+                      <td><button type="button" class="btn btn-xs btn-outline" data-cust-detail="${esc(c.id)}">View</button></td>
+                    </tr>`
+                  )
+                  .join("")}
+              </tbody>
+            </table>`
+          : `<div class="empty-state" style="padding:2rem;"><h4>No customers found</h4><p>Registered Google sign-in customers will appear here.</p></div>`
+        }
+      </div>
+    `;
+
+    const sInp = $("#custSearchInp", box);
+    if (sInp) {
+      sInp.oninput = (e) => {
+        customerSearch = e.target.value;
+        renderCustomersView(box);
+      };
+    }
+
+    $$("[data-cust-detail]", box).forEach((btn) => {
+      btn.onclick = async () => {
+        try {
+          const data = await api(`/api/admin/customers/${encodeURIComponent(btn.dataset.custDetail)}`);
+          const c = data.customer;
+          $("#admCustTitle").textContent = c.fullName || c.email;
+          $("#admCustBody").innerHTML = `
+            <div style="display:flex;gap:0.85rem;align-items:center;margin-bottom:1rem;">
+              ${c.profilePicture
+                ? `<img src="${esc(c.profilePicture)}" alt="" style="width:48px;height:48px;border-radius:50%;object-fit:cover;" referrerpolicy="no-referrer" />`
+                : `<div style="width:48px;height:48px;border-radius:50%;background:var(--jade);color:var(--brass-light);display:grid;place-items:center;font-size:18px;font-weight:700;">${esc((c.fullName || "C")[0].toUpperCase())}</div>`
+              }
+              <div>
+                <strong style="font-size:16px;color:var(--jade);">${esc(c.fullName)}</strong>
+                <div style="font-size:13px;color:var(--ink-soft);">${esc(c.email)} ${c.emailVerified ? `<span class="badge-chip badge-ok" style="font-size:9.5px;padding:1px 6px;">Verified</span>` : ""}</div>
+                <div style="font-size:12px;color:var(--ink-muted);">Phone: ${esc(c.phone || "Not set")} · Wishlist: ${data.wishlistCount || 0} item(s)</div>
+              </div>
+            </div>
+            <h4 style="margin:0.8rem 0 0.4rem;color:var(--jade);font-size:14px;">Saved Addresses (${(data.addresses || []).length})</h4>
+            ${(data.addresses || []).length
+              ? data.addresses
+                  .map(
+                    (a) => `<div class="order-box" style="margin-bottom:0.5rem;font-size:12.5px;">
+                      <strong>${esc(a.fullName)}</strong> (${esc(a.addressType)}) ${a.isDefault ? `<span class="badge-chip badge-brass" style="font-size:9.5px;padding:1px 6px;">Default</span>` : ""}<br/>
+                      ${esc(a.houseLine)}${a.streetArea ? ", " + esc(a.streetArea) : ""}, ${esc(a.city)}, ${esc(a.state)} — ${esc(a.pincode)}<br/>
+                      Phone: ${esc(a.phone)}
+                    </div>`
+                  )
+                  .join("")
+              : `<div style="font-size:12.5px;color:var(--ink-muted);">No saved addresses.</div>`
+            }
+            <h4 style="margin:1rem 0 0.4rem;color:var(--jade);font-size:14px;">Order History (${(data.orders || []).length})</h4>
+            ${(data.orders || []).length
+              ? data.orders
+                  .map(
+                    (o) => `<div class="order-box" style="margin-bottom:0.5rem;font-size:12.5px;display:flex;justify-content:space-between;align-items:center;gap:0.5rem;flex-wrap:wrap;">
+                      <div><strong>${esc(o.id)}</strong> · ${new Date(o.date).toLocaleDateString("en-IN")}<br/><span style="color:var(--ink-muted);">${esc(o.status)} · ${esc(o.paymentStatus)}</span></div>
+                      <strong>${money(o.total)}</strong>
+                    </div>`
+                  )
+                  .join("")
+              : `<div style="font-size:12.5px;color:var(--ink-muted);">No orders placed yet.</div>`
+            }
+          `;
+          openModal("admCustOverlay");
+        } catch (err) {
+          toast(err.message);
+        }
+      };
+    });
   }
 
   /* ================== ORDERS MANAGEMENT VIEW ================== */
@@ -290,7 +435,11 @@
                     <div class="order-grid">
                       <div class="order-col">
                         <h5>Customer &amp; Shipping Address</h5>
-                        <div style="font-weight:700;color:var(--jade);font-size:14px;">${esc(o.customer.name)}</div>
+                        <div style="font-weight:700;color:var(--jade);font-size:14px;">
+                          ${esc(o.customer.name)}
+                          ${o.userId ? `<span class="badge-chip badge-ok" style="margin-left:4px;font-size:9.5px;padding:1px 6px;">Verified Account</span>` : ""}
+                        </div>
+                        ${o.returnReason ? `<div style="margin-top:6px;font-size:12px;background:var(--carnelian-soft);color:var(--carnelian);padding:5px 8px;border-radius:6px;">Return Reason: ${esc(o.returnReason)}</div>` : ""}
                         <div style="margin:3px 0;">
                           <a href="tel:${esc(o.customer.phone)}" style="color:var(--jade);font-weight:600;">${esc(o.customer.phone)}</a>
                           · <a href="mailto:${esc(o.customer.email)}" style="color:var(--ink-soft);">${esc(o.customer.email)}</a>
@@ -973,6 +1122,11 @@
           <div class="form-group"><label>Instagram Handle</label><input name="instagramHandle" class="input-clean" value="${esc(soc.instagramHandle || "")}" /></div>
           <div class="form-group"><label>Instagram URL</label><input name="instagram" class="input-clean" value="${esc(soc.instagram || "")}" /></div>
 
+          <div class="form-group full" style="flex-direction:row;align-items:center;gap:0.6rem;background:var(--bg-warm);padding:10px 12px;border-radius:10px;">
+            <input type="checkbox" id="admCodEnabled" name="codEnabled" ${s.codEnabled !== false ? "checked" : ""} />
+            <label for="admCodEnabled" style="margin:0;font-weight:600;color:var(--jade);">Enable Cash on Delivery (COD) at checkout</label>
+          </div>
+
           <div class="form-group full" style="background:var(--bg-warm);padding:14px;border-radius:12px;border:1px solid rgba(184,145,70,0.45);">
             <label style="font-size:13.5px;color:var(--jade);font-weight:700;margin-bottom:8px;display:block;">UPI Payment QR &amp; ID (shown at checkout)</label>
             <div style="display:flex;gap:1rem;align-items:center;flex-wrap:wrap;margin-bottom:0.75rem;">
@@ -1069,6 +1223,7 @@
         upiId: fd.get("upiId").trim(),
         upiQrImage: fd.get("upiQrImage").trim(),
         upiNote: fd.get("upiNote").trim(),
+        codEnabled: Boolean(fd.get("codEnabled")),
         socials: { ...soc, instagramHandle: fd.get("instagramHandle").trim(), instagram: fd.get("instagram").trim() }
       };
       const np = fd.get("newOwnerPin").trim();

@@ -26,6 +26,7 @@ window.TAJLINK_DEFAULT_SETTINGS = {
   upiId: "tajlinkhandicraft@okaxis",
   upiQrImage: "",
   upiNote: "Scan with Google Pay, PhonePe, Paytm or BHIM UPI.",
+  codEnabled: true,
   socials: {
     instagram: "https://instagram.com/tajlinkhandicraft",
     instagramHandle: "@tajlinkhandicraft",

@@ -18,6 +18,24 @@ const path = require("node:path");
 const zlib = require("node:zlib");
 const crypto = require("node:crypto");
 const { TajlinkDB, HttpError } = require("./db");
+const {
+  OAUTH_COOKIE_NAME,
+  SESSION_COOKIE_NAME,
+  SESSION_TTL_MS,
+  OAUTH_STATE_TTL_MS,
+  getGoogleConfig,
+  resolveRedirectUri,
+  isSecureRequest,
+  sanitizeReturnTo,
+  sha256Hex,
+  generateOAuthChallenge,
+  buildGoogleAuthUrl,
+  exchangeAndVerifyGoogleCode,
+  parseCookies,
+  timingSafeEqualStr,
+  buildCookie,
+  appendQueryParam
+} = require("./google-oauth");
 
 const PORT = Number(process.env.PORT) || 8085;
 const HOST = process.env.HOST || "0.0.0.0";
@@ -118,8 +136,25 @@ function sendBuffer(req, res, status, contentType, rawBuffer, { cacheControl = "
 }
 
 function sendJson(req, res, status, data, opts = {}) {
+  if (Array.isArray(opts.setCookies) && opts.setCookies.length) {
+    res.setHeader("Set-Cookie", opts.setCookies);
+  }
   const buf = Buffer.from(JSON.stringify(data));
   sendBuffer(req, res, status, "application/json; charset=utf-8", buf, opts);
+}
+
+function sendRedirect(res, location, setCookies = []) {
+  applySecurityHeaders(res);
+  res.setHeader("Cache-Control", "no-store");
+  if (setCookies.length) res.setHeader("Set-Cookie", setCookies);
+  res.setHeader("Location", location);
+  res.writeHead(302);
+  res.end();
+}
+
+function getCustomerToken(req) {
+  const cookies = parseCookies(req.headers.cookie || "");
+  return cookies[SESSION_COOKIE_NAME] || "";
 }
 
 function readJsonBody(req) {
@@ -174,6 +209,9 @@ function saveImageFromDataUrl(dataUrl) {
 
 function createServer(options = {}) {
   const db = new TajlinkDB(options.dbPath);
+  const verifyGoogleCodeFn = typeof options.verifyGoogleCode === "function"
+    ? options.verifyGoogleCode
+    : exchangeAndVerifyGoogleCode;
   const startedAt = Date.now();
 
   // Sliding-window rate limiters
@@ -213,10 +251,26 @@ function createServer(options = {}) {
     return token;
   }
 
+  function getOptionalCustomer(req) {
+    const token = getCustomerToken(req);
+    if (!token) return null;
+    return db.getCustomerBySessionToken(token);
+  }
+
+  function requireCustomer(req) {
+    const user = getOptionalCustomer(req);
+    if (!user) {
+      throw new HttpError(401, "Please sign in with Google to continue.");
+    }
+    return user;
+  }
+
   function serveStaticFile(req, res, urlPath) {
     let relPath = "index.html";
     if (urlPath === "/admin" || urlPath === "/admin/") {
       relPath = "admin.html";
+    } else if (urlPath === "/account" || urlPath === "/account/") {
+      relPath = "account.html";
     } else if (urlPath !== "/") {
       relPath = urlPath.replace(/^\/+/, "");
     }
@@ -235,6 +289,7 @@ function createServer(options = {}) {
       lower.includes("..") ||
       lower === "server.js" ||
       lower === "db.js" ||
+      lower === "google-oauth.js" ||
       lower === "test-api.js" ||
       lower === "package.json" ||
       lower === "package-lock.json";
@@ -388,27 +443,339 @@ function createServer(options = {}) {
       return;
     }
 
-    // ---------- Public Reviews ----------
+    // ---------- Customer Google OAuth 2.0 ----------
+    const secureCookie = isSecureRequest(urlObj.href, req.headers);
+
+    if (pathname === "/api/customer/auth/config" && method === "GET") {
+      const cfg = getGoogleConfig();
+      const settings = db.getPublicSettings();
+      sendJson(req, res, 200, {
+        googleAuthConfigured: cfg.configured || typeof options.verifyGoogleCode === "function",
+        codEnabled: settings.codEnabled !== false
+      });
+      return;
+    }
+
+    if (pathname === "/api/customer/auth/google/start" && method === "GET") {
+      const returnTo = sanitizeReturnTo(searchParams.get("returnTo") || "/");
+      const cfg = getGoogleConfig();
+      const mockMode = typeof options.verifyGoogleCode === "function";
+      if (!cfg.configured && !mockMode) {
+        sendRedirect(res, appendQueryParam(returnTo, "auth", "not_configured"));
+        return;
+      }
+      const redirectUri = resolveRedirectUri(urlObj.href, req.headers);
+      const { state, stateHash, nonce, codeVerifier, codeChallenge } = generateOAuthChallenge();
+      db.createOAuthState({
+        stateHash,
+        codeVerifier,
+        nonce,
+        returnTo,
+        expiresAt: Date.now() + OAUTH_STATE_TTL_MS
+      });
+      const authUrl = buildGoogleAuthUrl({
+        clientId: cfg.clientId || "test-client-id",
+        redirectUri,
+        state,
+        nonce,
+        codeChallenge
+      });
+      const stateCookie = buildCookie(OAUTH_COOKIE_NAME, state, {
+        maxAge: Math.floor(OAUTH_STATE_TTL_MS / 1000),
+        httpOnly: true,
+        sameSite: "Lax",
+        secure: secureCookie
+      });
+      sendRedirect(res, authUrl, [stateCookie]);
+      return;
+    }
+
+    if (pathname === "/api/customer/auth/google/callback" && method === "GET") {
+      const clearOAuthCookie = buildCookie(OAUTH_COOKIE_NAME, "", {
+        maxAge: 0,
+        httpOnly: true,
+        sameSite: "Lax",
+        secure: secureCookie
+      });
+      const errParam = searchParams.get("error");
+      if (errParam) {
+        const statusKey = errParam === "access_denied" ? "cancelled" : "error";
+        sendRedirect(res, appendQueryParam("/", "auth", statusKey), [clearOAuthCookie]);
+        return;
+      }
+
+      const code = searchParams.get("code") || "";
+      const state = searchParams.get("state") || "";
+      const cookies = parseCookies(req.headers.cookie || "");
+      const cookieState = cookies[OAUTH_COOKIE_NAME] || "";
+
+      if (!code || !state || !cookieState || !timingSafeEqualStr(state, cookieState)) {
+        sendRedirect(res, appendQueryParam("/", "auth", "error"), [clearOAuthCookie]);
+        return;
+      }
+
+      const stored = db.consumeOAuthState(sha256Hex(state));
+      if (!stored) {
+        sendRedirect(res, appendQueryParam("/", "auth", "error"), [clearOAuthCookie]);
+        return;
+      }
+
+      try {
+        const redirectUri = resolveRedirectUri(urlObj.href, req.headers);
+        const profile = await verifyGoogleCodeFn({
+          code,
+          codeVerifier: stored.codeVerifier,
+          expectedNonce: stored.nonce,
+          redirectUri
+        });
+        if (!profile || profile.emailVerified !== true) {
+          throw new Error("Email not verified");
+        }
+        const user = db.upsertGoogleUser(profile);
+        const session = db.createCustomerSession(user.id, req.headers["user-agent"] || "");
+        const sessionCookie = buildCookie(SESSION_COOKIE_NAME, session.token, {
+          maxAge: Math.floor(SESSION_TTL_MS / 1000),
+          httpOnly: true,
+          sameSite: "Lax",
+          secure: secureCookie
+        });
+        sendRedirect(res, appendQueryParam(stored.returnTo, "auth", "success"), [clearOAuthCookie, sessionCookie]);
+      } catch {
+        sendRedirect(res, appendQueryParam(stored.returnTo, "auth", "error"), [clearOAuthCookie]);
+      }
+      return;
+    }
+
+    if (pathname === "/api/customer/auth/logout" && method === "POST") {
+      const tok = getCustomerToken(req);
+      if (tok) db.deleteCustomerSession(tok);
+      const clearSessionCookie = buildCookie(SESSION_COOKIE_NAME, "", {
+        maxAge: 0,
+        httpOnly: true,
+        sameSite: "Lax",
+        secure: secureCookie
+      });
+      sendJson(req, res, 200, { ok: true }, { setCookies: [clearSessionCookie] });
+      return;
+    }
+
+    if (pathname === "/api/customer/me" && method === "GET") {
+      const user = getOptionalCustomer(req);
+      if (!user) {
+        sendJson(req, res, 200, {
+          authenticated: false,
+          user: null,
+          cart: [],
+          cartSummary: null,
+          wishlist: [],
+          addresses: [],
+          orderCount: 0
+        });
+        return;
+      }
+      const cartData = db.getHydratedCart(user.id, searchParams.get("promoCode") || "");
+      const wishData = db.getHydratedWishlist(user.id);
+      const addresses = db.listAddresses(user.id);
+      const orders = db.listOrdersForUser(user.id);
+      sendJson(req, res, 200, {
+        authenticated: true,
+        user,
+        cart: cartData.items,
+        cartSummary: cartData.summary,
+        wishlist: wishData.productIds,
+        wishlistProducts: wishData.products,
+        addresses,
+        orderCount: orders.length
+      });
+      return;
+    }
+
+    // ---------- Authenticated Customer Endpoints ----------
+    if (pathname.startsWith("/api/customer/")) {
+      const user = requireCustomer(req);
+
+      if (pathname === "/api/customer/profile" && method === "PUT") {
+        const body = await readJsonBody(req);
+        sendJson(req, res, 200, { user: db.updateCustomerProfile(user.id, body) });
+        return;
+      }
+
+      if (pathname === "/api/customer/account" && method === "DELETE") {
+        const body = await readJsonBody(req);
+        if (String(body.confirm || "").trim() !== "DELETE") {
+          throw new HttpError(400, 'Please confirm account deletion by sending { "confirm": "DELETE" }.');
+        }
+        db.deleteCustomerAccount(user.id);
+        const clearSessionCookie = buildCookie(SESSION_COOKIE_NAME, "", {
+          maxAge: 0,
+          httpOnly: true,
+          sameSite: "Lax",
+          secure: secureCookie
+        });
+        sendJson(req, res, 200, { deleted: true }, { setCookies: [clearSessionCookie] });
+        return;
+      }
+
+      // Cart
+      if (pathname === "/api/customer/cart") {
+        if (method === "GET") {
+          const data = db.getHydratedCart(user.id, searchParams.get("promoCode") || "");
+          sendJson(req, res, 200, { cart: data.items, cartSummary: data.summary });
+          return;
+        }
+        if (method === "PUT") {
+          const body = await readJsonBody(req);
+          const data = db.setCartItems(user.id, body.items || []);
+          sendJson(req, res, 200, { cart: data.items, cartSummary: data.summary });
+          return;
+        }
+        if (method === "DELETE") {
+          const data = db.clearCart(user.id);
+          sendJson(req, res, 200, { cart: data.items, cartSummary: data.summary });
+          return;
+        }
+      }
+
+      if (pathname === "/api/customer/cart/items" && method === "POST") {
+        const body = await readJsonBody(req);
+        const data = db.addOrUpdateCartItem(user.id, body);
+        sendJson(req, res, 200, { cart: data.items, cartSummary: data.summary });
+        return;
+      }
+
+      if (pathname === "/api/customer/cart/merge" && method === "POST") {
+        const body = await readJsonBody(req);
+        const data = db.mergeGuestCart(user.id, body.items || []);
+        sendJson(req, res, 200, { cart: data.items, cartSummary: data.summary });
+        return;
+      }
+
+      const cartItemMatch = pathname.match(/^\/api\/customer\/cart\/items\/([^/]+)$/);
+      if (cartItemMatch && method === "DELETE") {
+        const pid = decodeURIComponent(cartItemMatch[1]);
+        const variant = searchParams.has("variant") ? searchParams.get("variant") : null;
+        const data = db.removeCartItem(user.id, pid, variant);
+        sendJson(req, res, 200, { cart: data.items, cartSummary: data.summary });
+        return;
+      }
+
+      // Wishlist
+      if (pathname === "/api/customer/wishlist" && method === "GET") {
+        const data = db.getHydratedWishlist(user.id);
+        sendJson(req, res, 200, { wishlist: data.productIds, wishlistProducts: data.products });
+        return;
+      }
+
+      if (pathname === "/api/customer/wishlist/toggle" && method === "POST") {
+        const body = await readJsonBody(req);
+        const data = db.toggleWishlistItem(user.id, body.productId);
+        sendJson(req, res, 200, { added: data.added, wishlist: data.productIds, wishlistProducts: data.products });
+        return;
+      }
+
+      if (pathname === "/api/customer/wishlist/merge" && method === "POST") {
+        const body = await readJsonBody(req);
+        const data = db.mergeWishlist(user.id, body.productIds || []);
+        sendJson(req, res, 200, { wishlist: data.productIds, wishlistProducts: data.products });
+        return;
+      }
+
+      // Addresses
+      if (pathname === "/api/customer/addresses") {
+        if (method === "GET") {
+          sendJson(req, res, 200, { addresses: db.listAddresses(user.id) });
+          return;
+        }
+        if (method === "POST") {
+          const body = await readJsonBody(req);
+          const address = db.createAddress(user.id, body);
+          sendJson(req, res, 201, { address, addresses: db.listAddresses(user.id) });
+          return;
+        }
+      }
+
+      const addrDefMatch = pathname.match(/^\/api\/customer\/addresses\/([^/]+)\/default$/);
+      if (addrDefMatch && method === "PATCH") {
+        sendJson(req, res, 200, { addresses: db.setDefaultAddress(user.id, decodeURIComponent(addrDefMatch[1])) });
+        return;
+      }
+
+      const addrMatch = pathname.match(/^\/api\/customer\/addresses\/([^/]+)$/);
+      if (addrMatch) {
+        const aid = decodeURIComponent(addrMatch[1]);
+        if (method === "PUT") {
+          const body = await readJsonBody(req);
+          const address = db.updateAddress(user.id, aid, body);
+          sendJson(req, res, 200, { address, addresses: db.listAddresses(user.id) });
+          return;
+        }
+        if (method === "DELETE") {
+          sendJson(req, res, 200, { addresses: db.deleteAddress(user.id, aid) });
+          return;
+        }
+      }
+
+      // Customer Orders
+      if (pathname === "/api/customer/orders" && method === "GET") {
+        sendJson(req, res, 200, { orders: db.listOrdersForUser(user.id) });
+        return;
+      }
+
+      const custOrderCancel = pathname.match(/^\/api\/customer\/orders\/([^/]+)\/cancel$/);
+      if (custOrderCancel && method === "POST") {
+        const body = await readJsonBody(req);
+        const order = db.cancelOrderForUser(user.id, decodeURIComponent(custOrderCancel[1]), body.reason || "");
+        invalidateCache();
+        sendJson(req, res, 200, { order });
+        return;
+      }
+
+      const custOrderReturn = pathname.match(/^\/api\/customer\/orders\/([^/]+)\/return$/);
+      if (custOrderReturn && method === "POST") {
+        const body = await readJsonBody(req);
+        const order = db.requestReturnForUser(user.id, decodeURIComponent(custOrderReturn[1]), body.reason || "");
+        sendJson(req, res, 200, { order });
+        return;
+      }
+
+      const custOrderMatch = pathname.match(/^\/api\/customer\/orders\/([^/]+)$/);
+      if (custOrderMatch && method === "GET") {
+        const order = db.getOrderForUser(user.id, decodeURIComponent(custOrderMatch[1]));
+        if (!order) throw new HttpError(404, "Order not found in your account.");
+        sendJson(req, res, 200, { order });
+        return;
+      }
+    }
+
+    // ---------- Authenticated Reviews ----------
     if (pathname === "/api/reviews" && method === "POST") {
+      const user = requireCustomer(req);
       const body = await readJsonBody(req);
-      const review = db.createReview(body);
+      const review = db.createReview(body, user);
       invalidateCache();
       sendJson(req, res, 201, { review });
       return;
     }
 
-    // ---------- Public Order Placement (Atomic Transaction) ----------
+    // ---------- Authenticated Order Placement (Atomic Transaction) ----------
     if (pathname === "/api/orders" && method === "POST") {
+      const user = requireCustomer(req);
       const body = await readJsonBody(req);
-      const order = db.createOrder(body);
+      const order = db.createOrder(body, user);
       invalidateCache();
       sendJson(req, res, 201, { order });
       return;
     }
 
     if (pathname === "/api/orders/lookup" && method === "GET") {
-      const contact = searchParams.get("contact") || "";
-      sendJson(req, res, 200, { orders: db.listOrdersByContact(contact) });
+      const isOwner = db.validateSession(extractBearer(req));
+      if (isOwner) {
+        const contact = searchParams.get("contact") || "";
+        sendJson(req, res, 200, { orders: db.listOrdersByContact(contact) });
+        return;
+      }
+      const user = requireCustomer(req);
+      sendJson(req, res, 200, { orders: db.listOrdersForUser(user.id) });
       return;
     }
 
@@ -418,11 +785,10 @@ function createServer(options = {}) {
       const order = db.getOrder(orderId);
       if (!order) throw new HttpError(404, "Order not found.");
       const isOwner = db.validateSession(extractBearer(req));
-      const verify = String(searchParams.get("verify") || "").trim().toLowerCase();
-      const emailOk = verify && order.customer.email.toLowerCase() === verify;
-      const phoneOk = verify && order.customer.phone.replace(/\D/g, "").endsWith(verify.replace(/\D/g, "")) && verify.replace(/\D/g, "").length >= 6;
-      if (!isOwner && !emailOk && !phoneOk) {
-        throw new HttpError(403, "Provide matching email or phone to view this order.");
+      const user = isOwner ? null : getOptionalCustomer(req);
+      const ownsOrder = user && order.userId && order.userId === user.id;
+      if (!isOwner && !ownsOrder) {
+        throw new HttpError(403, "You do not have permission to view this order.");
       }
       sendJson(req, res, 200, { order });
       return;
@@ -611,6 +977,18 @@ function createServer(options = {}) {
         const body = await readJsonBody(req);
         const ticket = db.updateTicketStatus(decodeURIComponent(admTicketStatus[1]), body.status);
         sendJson(req, res, 200, { ticket });
+        return;
+      }
+
+      // Customers
+      if (pathname === "/api/admin/customers" && method === "GET") {
+        sendJson(req, res, 200, { customers: db.listCustomersAdmin(searchParams.get("q") || "") });
+        return;
+      }
+
+      const admCustMatch = pathname.match(/^\/api\/admin\/customers\/([^/]+)$/);
+      if (admCustMatch && method === "GET") {
+        sendJson(req, res, 200, db.getCustomerDetailAdmin(decodeURIComponent(admCustMatch[1])));
         return;
       }
 

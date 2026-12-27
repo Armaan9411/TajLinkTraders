@@ -51,7 +51,7 @@
   <link
     href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
     rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=4" />
+  <link rel="stylesheet" href="styles.css?v=5" />
   <link rel="stylesheet" href="effects.css?v=3" />
 </head>
 
@@ -119,12 +119,33 @@
           <span class="icon-badge" id="wishlistCount" hidden>0</span>
         </button>
 
-        <button class="icon-btn" id="openAccountBtn" aria-label="My Account" title="Account, Orders & Addresses">
-          <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9">
-            <circle cx="12" cy="8" r="4" />
-            <path d="M4 20c0-3.8 3.6-6.5 8-6.5s8 2.7 8 6.5" />
-          </svg>
-        </button>
+        <div class="header-auth-wrap" id="headerAuthWrap">
+          <button class="auth-signin-pill" id="openAccountBtn" aria-label="Sign in or Sign up" title="Login / Sign Up with Google">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9">
+              <circle cx="12" cy="8" r="4" />
+              <path d="M4 20c0-3.8 3.6-6.5 8-6.5s8 2.7 8 6.5" />
+            </svg>
+            <span class="auth-signin-label">Login / Sign Up</span>
+          </button>
+
+          <button class="auth-user-btn" id="headerUserBtn" aria-label="Account menu" aria-expanded="false" hidden>
+            <span class="auth-avatar" id="headerUserAvatar"></span>
+            <span class="auth-user-name" id="headerUserName">Account</span>
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9l6 6 6-6"/></svg>
+          </button>
+
+          <div class="user-dropdown" id="headerUserMenu" hidden>
+            <div class="user-dd-head">
+              <strong id="ddUserName">Customer</strong>
+              <small id="ddUserEmail"></small>
+            </div>
+            <a href="/account" class="user-dd-item">My Account &amp; Profile</a>
+            <a href="/account?tab=orders" class="user-dd-item">My Orders &amp; Tracking</a>
+            <a href="/account?tab=addresses" class="user-dd-item">Saved Addresses</a>
+            <a href="/account?tab=wishlist" class="user-dd-item">My Wishlist</a>
+            <button type="button" class="user-dd-item user-dd-logout" id="headerLogoutBtn">Sign Out</button>
+          </div>
+        </div>
 
         <button class="icon-btn" id="openCartBtn" aria-label="Shopping Bag" title="Shopping Bag">
           <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9">
@@ -132,14 +153,6 @@
             <path d="M9 7a3 3 0 0 1 6 0" />
           </svg>
           <span class="icon-badge" id="cartCount" hidden>0</span>
-        </button>
-
-        <button class="owner-pill" id="openOwnerBtn" title="Manage products & edit prices">
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-            <path d="M12 20h9" />
-            <path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z" />
-          </svg>
-          <span>Owner Studio</span>
         </button>
 
         <button class="icon-btn mobile-menu-btn" id="openMobileMenuBtn" aria-label="Menu">
@@ -166,7 +179,6 @@
           <div class="hero-ctas">
             <a href="#catalog" class="btn btn-primary">Explore Collection</a>
             <button class="btn btn-outline" id="heroQuoteBtn">Bulk / Custom Quote</button>
-            <button class="btn btn-brass" id="heroOwnerBtn">Manage Prices</button>
           </div>
           <div class="hero-stats">
             <div>
@@ -288,7 +300,6 @@
               <option value="rating">Highest Rated</option>
               <option value="name">Name: A to Z</option>
             </select>
-            <button class="btn btn-sm btn-outline" id="catalogEditToggle">+ Edit / Add Items</button>
           </div>
         </div>
 
@@ -559,8 +570,6 @@
             <li><a href="#support" data-hub-jump="complaint">Complaints</a></li>
             <li><a href="#support" data-hub-jump="contact">Contact Us</a></li>
             <li><a href="#" id="footerAccountLink">My Account &amp; Orders</a></li>
-            <li><a href="/admin">Seller Admin Portal (/admin)</a></li>
-            <li><a href="#" id="footerOwnerLink">Owner Studio (Quick Edit)</a></li>
           </ul>
         </div>
 
@@ -616,8 +625,9 @@
         <a href="#support" data-hub-jump="contact" data-close-nav="mobileMenuOverlay">Contact Us</a>
         <hr style="border:none;border-top:1px solid var(--line);width:100%;" />
         <button class="btn btn-outline" id="mobileWishlistBtn">Saved Wishlist</button>
-        <button class="btn btn-outline" id="mobileAccountBtn">My Account &amp; Orders</button>
-        <button class="btn btn-brass" id="mobileOwnerBtn">Owner Studio (Edit Prices)</button>
+        <button class="btn btn-primary" id="mobileAccountBtn">Login / Sign Up with Google</button>
+        <a class="btn btn-outline" href="/account" id="mobileAccountPageLink" hidden>My Account &amp; Orders</a>
+        <button class="btn btn-outline" id="mobileLogoutBtn" hidden>Sign Out</button>
       </div>
     </div>
   </div>
@@ -705,6 +715,48 @@
     </div>
   </div>
 
+  <!-- Customer Google Sign-In Modal -->
+  <div class="overlay" id="customerAuthOverlay">
+    <div class="modal modal-sm">
+      <div class="panel-head">
+        <h3>Welcome to Tajlink Handicraft</h3>
+        <button class="icon-btn" data-close="customerAuthOverlay" aria-label="Close">✕</button>
+      </div>
+      <div class="panel-body auth-modal-body">
+        <div class="auth-modal-crest" aria-hidden="true">
+          <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 2L19 9C19 14.5 16 18 12 21C8 18 5 14.5 5 9L12 2Z" />
+            <path d="M12 6V16M8.5 10.5L12 13.5L15.5 10.5" />
+          </svg>
+        </div>
+        <h4 class="auth-modal-title" id="authModalHeading">Sign in to continue</h4>
+        <p class="auth-modal-desc" id="authModalDesc">
+          Sign in with your verified Google account to save your cart, manage delivery addresses, track orders, and submit reviews.
+        </p>
+
+        <div class="auth-modal-notice" id="authModalNotice" hidden></div>
+
+        <button type="button" class="btn-google" id="continueWithGoogleBtn">
+          <svg width="20" height="20" viewBox="0 0 48 48" aria-hidden="true">
+            <path fill="#FFC107" d="M43.6 20.1H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 8 3l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.6-.4-3.9z"/>
+            <path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 8 3l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/>
+            <path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-7.9l-6.5 5C9.5 39.6 16.2 44 24 44z"/>
+            <path fill="#1976D2" d="M43.6 20.1H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.6-.4-3.9z"/>
+          </svg>
+          <span>Continue with Google</span>
+        </button>
+
+        <button type="button" class="btn btn-outline auth-cancel-btn" data-close="customerAuthOverlay">
+          Cancel &amp; continue browsing
+        </button>
+
+        <p class="auth-modal-foot">
+          You can browse all products, prices, and reviews freely without signing in.
+        </p>
+      </div>
+    </div>
+  </div>
+
   <!-- Owner PIN Prompt Modal -->
   <div class="overlay" id="ownerPinOverlay">
     <div class="modal modal-sm">
@@ -774,7 +826,7 @@
   </div>
 
   <script src="data.js"></script>
-  <script src="app.js?v=5"></script>
+  <script src="app.js?v=6"></script>
   <script src="effects.js?v=3"></script>
 </body>
 

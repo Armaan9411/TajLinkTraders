@@ -7,6 +7,43 @@ import crypto from "node:crypto";
 import { getDatabase } from "@netlify/database";
 
 const SESSION_TTL_MS = 24 * 60 * 60 * 1000;
+const CUSTOMER_SESSION_TTL_MS = 7 * 24 * 60 * 60 * 1000; // 7 days
+
+const CANONICAL_ORDER_STATUSES = [
+  "Order Placed",
+  "Payment Confirmed",
+  "Processing",
+  "Shipped",
+  "Out for Delivery",
+  "Delivered",
+  "Cancelled",
+  "Return Requested",
+  "Refunded"
+];
+const ALLOWED_ORDER_STATUSES = new Set([...CANONICAL_ORDER_STATUSES, "Placed", "Packed"]);
+const ALLOWED_PAYMENT_STATUSES = new Set(["Pending", "Paid", "Failed", "Refunded"]);
+const ALLOWED_PAYMENTS = new Set(["Cash on Delivery (COD)", "UPI / QR Instant", "Bank Transfer / NEFT"]);
+
+function normalizeStatusDisplay(status) {
+  if (status === "Placed") return "Order Placed";
+  if (status === "Packed") return "Processing";
+  return status;
+}
+
+function toIso(val) {
+  if (!val) return "";
+  return val instanceof Date ? val.toISOString() : String(val);
+}
+
+function parseJsonSafe(raw, fallback) {
+  if (raw == null || raw === "") return fallback;
+  if (typeof raw !== "string") return raw;
+  try {
+    return JSON.parse(raw);
+  } catch {
+    return fallback;
+  }
+}
 
 export class HttpError extends Error {
   constructor(status, message) {
@@ -68,6 +105,10 @@ const DEFAULT_SETTINGS = {
   usdRate: 84,
   promoCode: "TAJ10",
   promoDiscountPercent: 10,
+  upiId: "tajlinkhandicraft@okaxis",
+  upiQrImage: "",
+  upiNote: "Scan with Google Pay, PhonePe, Paytm or BHIM UPI.",
+  codEnabled: true,
   socials: {
     instagram: "https://instagram.com/tajlinkhandicraft",
     instagramHandle: "@tajlinkhandicraft",
@@ -533,24 +574,66 @@ const mapTicket = (r) => ({
   date: r.date
 });
 
-const mapOrder = (r, items) => ({
+const mapUser = (r) => ({
   id: r.id,
-  date: r.date instanceof Date ? r.date.toISOString() : String(r.date),
-  customer: { name: r.customer_name, phone: r.customer_phone, email: r.customer_email },
-  address: { line1: r.addr_line1, area: r.addr_area, city: r.addr_city, state: r.addr_state, pincode: r.addr_pincode, type: r.addr_type, notes: r.addr_notes },
-  paymentMethod: r.payment_method,
-  paymentStatus: r.payment_status || "Pending",
-  status: r.status,
-  trackingNumber: r.tracking_number || "",
-  courier: r.courier || "",
-  updatedAt: r.updated_at instanceof Date ? r.updated_at.toISOString() : String(r.updated_at || r.date),
-  promoCode: r.promo_code,
-  items: items.map((it) => ({ id: it.product_id, name: it.name, price: Number(it.price), qty: Number(it.qty), image: it.image })),
-  subtotal: Number(r.subtotal),
-  discount: Number(r.discount),
-  shipping: Number(r.shipping),
-  total: Number(r.total)
+  googleUid: r.google_uid,
+  fullName: r.full_name,
+  email: r.email,
+  profilePicture: r.profile_picture || "",
+  phone: r.phone || "",
+  dateOfBirth: r.date_of_birth || "",
+  gender: r.gender || "",
+  emailVerified: Boolean(r.email_verified),
+  createdAt: toIso(r.created_at),
+  updatedAt: toIso(r.updated_at),
+  lastLoginAt: toIso(r.last_login_at)
 });
+
+const mapAddress = (r) => ({
+  id: r.id,
+  userId: r.user_id,
+  fullName: r.full_name,
+  phone: r.phone,
+  houseLine: r.house_line,
+  streetArea: r.street_area || "",
+  city: r.city,
+  state: r.state,
+  pincode: r.pincode,
+  landmark: r.landmark || "",
+  addressType: r.address_type || "Home",
+  isDefault: Boolean(r.is_default),
+  createdAt: toIso(r.created_at),
+  updatedAt: toIso(r.updated_at)
+});
+
+const mapOrder = (r, items) => {
+  const rawHistory = parseJsonSafe(r.status_history, []);
+  const dateIso = toIso(r.date);
+  const statusHistory = Array.isArray(rawHistory) && rawHistory.length
+    ? rawHistory
+    : [{ status: normalizeStatusDisplay(r.status), at: dateIso, note: "Order recorded" }];
+  return {
+    id: r.id,
+    userId: r.user_id || null,
+    date: dateIso,
+    customer: { name: r.customer_name, phone: r.customer_phone, email: r.customer_email },
+    address: { line1: r.addr_line1, area: r.addr_area, city: r.addr_city, state: r.addr_state, pincode: r.addr_pincode, type: r.addr_type, notes: r.addr_notes },
+    paymentMethod: r.payment_method,
+    paymentStatus: r.payment_status || "Pending",
+    status: normalizeStatusDisplay(r.status),
+    trackingNumber: r.tracking_number || "",
+    courier: r.courier || "",
+    returnReason: r.return_reason || "",
+    statusHistory,
+    updatedAt: toIso(r.updated_at || r.date),
+    promoCode: r.promo_code,
+    items: items.map((it) => ({ id: it.product_id, name: it.name, price: Number(it.price), qty: Number(it.qty), image: it.image })),
+    subtotal: Number(r.subtotal),
+    discount: Number(r.discount),
+    shipping: Number(r.shipping),
+    total: Number(r.total)
+  };
+};
 
 async function getSetting(key) {
   const rows = await getDb().sql`SELECT value FROM settings WHERE key = ${key}`;
@@ -562,6 +645,7 @@ export async function getPublicSettings() {
   const parsed = raw ? JSON.parse(raw) : { ...DEFAULT_SETTINGS };
   delete parsed.ownerPin;
   delete parsed.ownerPinHash;
+  if (parsed.codEnabled === undefined) parsed.codEnabled = true;
   return parsed;
 }
 
@@ -588,6 +672,7 @@ export async function updateSettings(patch) {
     upiId: String(patch.upiId ?? current.upiId ?? "tajlinkhandicraft@okaxis").trim(),
     upiQrImage: String(patch.upiQrImage ?? current.upiQrImage ?? "").trim(),
     upiNote: String(patch.upiNote ?? current.upiNote ?? "").trim(),
+    codEnabled: patch.codEnabled === undefined ? current.codEnabled !== false : Boolean(patch.codEnabled),
     socials: { ...(current.socials || {}), ...(patch.socials || {}) }
   };
   const db = getDb();
@@ -836,9 +921,9 @@ export async function listReviews(productId) {
   return rows.map(mapReview);
 }
 
-export async function createReview(payload) {
+export async function createReview(payload, authUser = null) {
   const productId = String(payload.productId || "").trim();
-  const author = String(payload.author || "").trim();
+  const author = String(payload.author || (authUser ? authUser.fullName : "")).trim();
   const title = String(payload.title || "").trim();
   const comment = String(payload.comment || "").trim();
   const rating = Math.max(1, Math.min(5, Math.round(Number(payload.rating) || 5)));
@@ -846,9 +931,10 @@ export async function createReview(payload) {
   if (!author || !title || !comment) throw new HttpError(400, "Author, headline, and review comment are required.");
   const id = `rev-${Date.now()}-${crypto.randomBytes(2).toString("hex")}`;
   const dateStr = new Date().toISOString().slice(0, 10);
+  const userId = authUser ? authUser.id : null;
   await getDb().sql`
-    INSERT INTO reviews (id, product_id, author, location, rating, title, comment, date, verified, reply)
-    VALUES (${id}, ${productId}, ${author}, ${String(payload.location || "").trim()}, ${rating}, ${title}, ${comment}, ${dateStr}, TRUE, '')
+    INSERT INTO reviews (id, product_id, user_id, author, location, rating, title, comment, date, verified, reply)
+    VALUES (${id}, ${productId}, ${userId}, ${author}, ${String(payload.location || "").trim()}, ${rating}, ${title}, ${comment}, ${dateStr}, TRUE, '')
   `;
   const [row] = await getDb().sql`SELECT * FROM reviews WHERE id = ${id}`;
   return mapReview(row);
@@ -867,24 +953,23 @@ export async function deleteReview(id) {
 }
 
 /* ---------- Orders (Atomic Stock Decrement & Server-Side Totals) ---------- */
-export async function createOrder(payload) {
+export async function createOrder(payload, authUser = null) {
   const items = Array.isArray(payload.items) ? payload.items : [];
-  const customer = payload.customer || {};
-  const address = payload.address || {};
   if (!items.length) throw new HttpError(400, "Order must contain at least one item.");
-  if (!String(customer.name || "").trim() || !String(customer.phone || "").trim() || !String(customer.email || "").trim()) {
-    throw new HttpError(400, "Customer name, phone, and email are required.");
-  }
-  if (!String(address.line1 || "").trim() || !String(address.city || "").trim() || !String(address.state || "").trim() || !/^\d{6}$/.test(String(address.pincode || "").trim())) {
-    throw new HttpError(400, "Complete delivery address with valid 6-digit PIN code is required.");
-  }
-  const allowedPayments = new Set(["Cash on Delivery (COD)", "UPI / QR Instant", "Bank Transfer / NEFT"]);
-  const paymentMethod = allowedPayments.has(payload.paymentMethod) ? payload.paymentMethod : "Cash on Delivery (COD)";
 
   const settings = await getPublicSettings();
+  const requestedPayment = String(payload.paymentMethod || "").trim();
+  const paymentMethod = ALLOWED_PAYMENTS.has(requestedPayment)
+    ? requestedPayment
+    : (settings.codEnabled !== false ? "Cash on Delivery (COD)" : "UPI / QR Instant");
+
+  if (paymentMethod === "Cash on Delivery (COD)" && settings.codEnabled === false) {
+    throw new HttpError(400, "Cash on Delivery is currently disabled by the store administrator. Please choose UPI or Bank Transfer.");
+  }
+
   const qtyMap = new Map();
   for (const it of items) {
-    const pid = String(it.id || "").trim();
+    const pid = String(it.id || it.productId || "").trim();
     const qty = Math.floor(Number(it.qty));
     if (!pid || !Number.isFinite(qty) || qty < 1) throw new HttpError(400, "Invalid item or quantity.");
     qtyMap.set(pid, (qtyMap.get(pid) || 0) + qty);
@@ -893,6 +978,50 @@ export async function createOrder(payload) {
   const client = await getDb().pool.connect();
   try {
     await client.query("BEGIN");
+
+    let resolvedAddr = null;
+    if (payload.addressId && authUser) {
+      const aRes = await client.query(
+        "SELECT * FROM user_addresses WHERE id = $1 AND user_id = $2",
+        [String(payload.addressId).trim(), authUser.id]
+      );
+      if (!aRes.rows.length) throw new HttpError(404, "Selected delivery address was not found.");
+      const saved = aRes.rows[0];
+      resolvedAddr = {
+        fullName: saved.full_name,
+        phone: saved.phone,
+        line1: saved.house_line,
+        area: [saved.street_area, saved.landmark ? `Near ${saved.landmark}` : ""].filter(Boolean).join(", "),
+        city: saved.city,
+        state: saved.state,
+        pincode: saved.pincode,
+        type: saved.address_type || "Home",
+        notes: String(payload.address?.notes || "").trim()
+      };
+    }
+
+    const inputCustomer = payload.customer || {};
+    const inputAddr = payload.address || {};
+    const custName = String(resolvedAddr?.fullName || inputCustomer.name || (authUser ? authUser.fullName : "")).trim();
+    const custPhone = String(resolvedAddr?.phone || inputCustomer.phone || (authUser ? authUser.phone : "")).trim();
+    const custEmail = String(authUser ? authUser.email : (inputCustomer.email || "")).trim();
+
+    if (!custName || !custPhone || !custEmail) {
+      throw new HttpError(400, "Customer name, phone, and email are required.");
+    }
+
+    const addrLine1 = String(resolvedAddr?.line1 || inputAddr.line1 || inputAddr.houseLine || "").trim();
+    const addrArea = String(resolvedAddr?.area || inputAddr.area || inputAddr.streetArea || "").trim();
+    const addrCity = String(resolvedAddr?.city || inputAddr.city || "").trim();
+    const addrState = String(resolvedAddr?.state || inputAddr.state || "").trim();
+    const addrPincode = String(resolvedAddr?.pincode || inputAddr.pincode || "").trim();
+    const addrType = String(resolvedAddr?.type || inputAddr.type || inputAddr.addressType || "Home").trim();
+    const addrNotes = String(resolvedAddr?.notes || inputAddr.notes || "").trim();
+
+    if (!addrLine1 || !addrCity || !addrState || !/^\d{6}$/.test(addrPincode)) {
+      throw new HttpError(400, "Complete delivery address with valid 6-digit PIN code is required.");
+    }
+
     let subtotal = 0;
     const lineItems = [];
     for (const [pid, qty] of qtyMap.entries()) {
@@ -919,20 +1048,22 @@ export async function createOrder(payload) {
     const shipping = afterDisc >= threshold ? 0 : Number(settings.shippingFee) || 120;
     const total = afterDisc + shipping;
     const orderId = `TLT-${String(Date.now()).slice(-6)}${Math.floor(10 + Math.random() * 89)}`;
+    const nowIso = new Date().toISOString();
+    const historyJson = JSON.stringify([{ status: "Order Placed", at: nowIso, note: "Order placed by customer" }]);
 
     await client.query(
       `INSERT INTO orders (
-        id, date, customer_name, customer_phone, customer_email,
+        id, user_id, date, customer_name, customer_phone, customer_email,
         addr_line1, addr_area, addr_city, addr_state, addr_pincode,
         addr_type, addr_notes, payment_method, payment_status, status,
-        tracking_number, courier, promo_code,
+        tracking_number, courier, return_reason, status_history, promo_code,
         subtotal, discount, shipping, total, created_at, updated_at
-      ) VALUES ($1,NOW(),$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,'Pending','Placed','','',$13,$14,$15,$16,$17,NOW(),NOW())`,
+      ) VALUES ($1,$2,NOW(),$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,'Pending','Order Placed','','','',$14::jsonb,$15,$16,$17,$18,$19,NOW(),NOW())`,
       [
-        orderId, String(customer.name).trim(), String(customer.phone).trim(), String(customer.email).trim(),
-        String(address.line1).trim(), String(address.area || "").trim(), String(address.city).trim(),
-        String(address.state).trim(), String(address.pincode).trim(), String(address.type || "Home").trim(),
-        String(address.notes || "").trim(), paymentMethod, appliedPromo, subtotal, discount, shipping, total
+        orderId, authUser ? authUser.id : null, custName, custPhone, custEmail,
+        addrLine1, addrArea, addrCity, addrState, addrPincode,
+        addrType, addrNotes, paymentMethod, historyJson, appliedPromo,
+        subtotal, discount, shipping, total
       ]
     );
     for (const li of lineItems) {
@@ -941,6 +1072,34 @@ export async function createOrder(payload) {
         [orderId, li.id, li.name, li.price, li.qty, li.image]
       );
     }
+
+    if (authUser && !payload.addressId && payload.saveAddress) {
+      const cntRes = await client.query("SELECT COUNT(*)::int AS cnt FROM user_addresses WHERE user_id = $1", [authUser.id]);
+      const addrId = `addr-${Date.now()}-${crypto.randomBytes(3).toString("hex")}`;
+      await client.query(
+        `INSERT INTO user_addresses (
+          id, user_id, full_name, phone, house_line, street_area, city, state,
+          pincode, landmark, address_type, is_default
+        ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)`,
+        [
+          addrId, authUser.id, custName, custPhone, addrLine1,
+          String(inputAddr.streetArea || inputAddr.area || "").trim(),
+          addrCity, addrState, addrPincode,
+          String(inputAddr.landmark || "").trim(),
+          addrType, cntRes.rows[0].cnt === 0
+        ]
+      );
+    }
+
+    if (authUser && payload.clearCart !== false) {
+      await client.query(
+        `INSERT INTO carts (id, user_id, items, updated_at)
+         VALUES ($1, $2, '[]'::jsonb, NOW())
+         ON CONFLICT (user_id) DO UPDATE SET items = '[]'::jsonb, updated_at = NOW()`,
+        [`cart-${authUser.id}`, authUser.id]
+      );
+    }
+
     await client.query("COMMIT");
     return getOrder(orderId);
   } catch (err) {
@@ -972,6 +1131,99 @@ export async function listOrders() {
   return orders.map((o) => mapOrder(o, byOrder.get(o.id) || []));
 }
 
+export async function listOrdersForUser(userId) {
+  const db = getDb();
+  const orders = await db.sql`SELECT * FROM orders WHERE user_id = ${userId} ORDER BY created_at DESC`;
+  if (!orders.length) return [];
+  const ids = orders.map((o) => o.id);
+  const { rows: allItems } = await db.pool.query(
+    "SELECT * FROM order_items WHERE order_id = ANY($1::text[]) ORDER BY id ASC",
+    [ids]
+  );
+  const byOrder = new Map();
+  for (const it of allItems) {
+    if (!byOrder.has(it.order_id)) byOrder.set(it.order_id, []);
+    byOrder.get(it.order_id).push(it);
+  }
+  return orders.map((o) => mapOrder(o, byOrder.get(o.id) || []));
+}
+
+export async function getOrderForUser(userId, orderId) {
+  const db = getDb();
+  const rows = await db.sql`SELECT * FROM orders WHERE id = ${orderId} AND user_id = ${userId}`;
+  if (!rows.length) return null;
+  const items = await db.sql`SELECT * FROM order_items WHERE order_id = ${orderId} ORDER BY id ASC`;
+  return mapOrder(rows[0], items);
+}
+
+export async function cancelOrderForUser(userId, orderId, reason = "") {
+  const client = await getDb().pool.connect();
+  try {
+    await client.query("BEGIN");
+    const oRes = await client.query("SELECT * FROM orders WHERE id = $1 AND user_id = $2 FOR UPDATE", [orderId, userId]);
+    if (!oRes.rows.length) throw new HttpError(404, "Order not found in your account.");
+    const existing = oRes.rows[0];
+    const currentStatus = normalizeStatusDisplay(existing.status);
+    if (!["Order Placed", "Payment Confirmed"].includes(currentStatus)) {
+      throw new HttpError(409, `Orders in "${currentStatus}" status cannot be self-cancelled. Please contact support.`);
+    }
+    const rawHist = parseJsonSafe(existing.status_history, []);
+    const history = Array.isArray(rawHist) && rawHist.length
+      ? [...rawHist]
+      : [{ status: currentStatus, at: toIso(existing.date), note: "Order recorded" }];
+    history.push({ status: "Cancelled", at: new Date().toISOString(), note: String(reason || "Cancelled by customer").trim().slice(0, 200) });
+
+    await client.query(
+      "UPDATE orders SET status = 'Cancelled', status_history = $1::jsonb, updated_at = NOW() WHERE id = $2 AND user_id = $3",
+      [JSON.stringify(history), orderId, userId]
+    );
+    const iRes = await client.query("SELECT product_id, qty FROM order_items WHERE order_id = $1", [orderId]);
+    for (const it of iRes.rows) {
+      await client.query("UPDATE products SET stock = stock + $1, updated_at = NOW() WHERE id = $2", [it.qty, it.product_id]);
+    }
+    await client.query("COMMIT");
+    return getOrderForUser(userId, orderId);
+  } catch (err) {
+    await client.query("ROLLBACK").catch(() => { });
+    throw err;
+  } finally {
+    client.release();
+  }
+}
+
+export async function requestReturnForUser(userId, orderId, reason = "") {
+  const cleanReason = String(reason || "").trim().slice(0, 500);
+  if (!cleanReason) throw new HttpError(400, "Please share a reason for the return request.");
+  const client = await getDb().pool.connect();
+  try {
+    await client.query("BEGIN");
+    const oRes = await client.query("SELECT * FROM orders WHERE id = $1 AND user_id = $2 FOR UPDATE", [orderId, userId]);
+    if (!oRes.rows.length) throw new HttpError(404, "Order not found in your account.");
+    const existing = oRes.rows[0];
+    const currentStatus = normalizeStatusDisplay(existing.status);
+    if (currentStatus !== "Delivered") {
+      throw new HttpError(409, "Return requests can only be submitted after delivery.");
+    }
+    const rawHist = parseJsonSafe(existing.status_history, []);
+    const history = Array.isArray(rawHist) && rawHist.length
+      ? [...rawHist]
+      : [{ status: currentStatus, at: toIso(existing.date), note: "Order recorded" }];
+    history.push({ status: "Return Requested", at: new Date().toISOString(), note: cleanReason });
+
+    await client.query(
+      "UPDATE orders SET status = 'Return Requested', return_reason = $1, status_history = $2::jsonb, updated_at = NOW() WHERE id = $3 AND user_id = $4",
+      [cleanReason, JSON.stringify(history), orderId, userId]
+    );
+    await client.query("COMMIT");
+    return getOrderForUser(userId, orderId);
+  } catch (err) {
+    await client.query("ROLLBACK").catch(() => { });
+    throw err;
+  } finally {
+    client.release();
+  }
+}
+
 export async function listOrdersByContact(query) {
   const clean = String(query || "").trim().toLowerCase();
   if (!clean) return [];
@@ -991,31 +1243,47 @@ export async function listOrdersByContact(query) {
 }
 
 export async function updateOrder(orderId, patch = {}) {
-  const allowedStatuses = new Set(["Placed", "Packed", "Shipped", "Delivered", "Cancelled", "Refunded"]);
-  const allowedPayStatuses = new Set(["Pending", "Paid", "Failed", "Refunded"]);
-
   const client = await getDb().pool.connect();
   try {
     await client.query("BEGIN");
     const oRes = await client.query("SELECT * FROM orders WHERE id = $1 FOR UPDATE", [orderId]);
     if (!oRes.rows.length) throw new HttpError(404, "Order not found.");
     const existing = oRes.rows[0];
+    const currentStatus = normalizeStatusDisplay(existing.status);
 
-    const nextStatus = patch.status !== undefined ? String(patch.status).trim() : existing.status;
-    if (!allowedStatuses.has(nextStatus)) throw new HttpError(400, "Invalid order status.");
+    const requestedStatus = patch.status !== undefined ? String(patch.status).trim() : currentStatus;
+    if (!ALLOWED_ORDER_STATUSES.has(requestedStatus)) {
+      throw new HttpError(400, `Invalid order status. Allowed: ${CANONICAL_ORDER_STATUSES.join(", ")}.`);
+    }
+    const nextStatus = normalizeStatusDisplay(requestedStatus);
+
     let nextPayStatus = patch.paymentStatus !== undefined ? String(patch.paymentStatus).trim() : existing.payment_status;
     if (patch.paymentStatus === undefined && nextStatus === "Refunded") nextPayStatus = "Refunded";
-    if (!allowedPayStatuses.has(nextPayStatus)) throw new HttpError(400, "Invalid payment status.");
+    else if (patch.paymentStatus === undefined && nextStatus === "Payment Confirmed" && existing.payment_status === "Pending") nextPayStatus = "Paid";
+    if (!ALLOWED_PAYMENT_STATUSES.has(nextPayStatus)) throw new HttpError(400, "Invalid payment status.");
 
     const nextTracking = patch.trackingNumber !== undefined ? String(patch.trackingNumber).trim().slice(0, 80) : existing.tracking_number;
     const nextCourier = patch.courier !== undefined ? String(patch.courier).trim().slice(0, 80) : existing.courier;
+    const nextReturnReason = patch.returnReason !== undefined ? String(patch.returnReason).trim().slice(0, 500) : (existing.return_reason || "");
+
+    const rawHist = parseJsonSafe(existing.status_history, []);
+    const history = Array.isArray(rawHist) && rawHist.length
+      ? [...rawHist]
+      : [{ status: currentStatus, at: toIso(existing.date), note: "Order recorded" }];
+    if (nextStatus !== currentStatus || patch.note) {
+      history.push({
+        status: nextStatus,
+        at: new Date().toISOString(),
+        note: String(patch.note || `Updated by seller${nextTracking ? ` · Tracking ${nextTracking}` : ""}`).trim().slice(0, 240)
+      });
+    }
 
     await client.query(
-      "UPDATE orders SET status=$1, payment_status=$2, tracking_number=$3, courier=$4, updated_at=NOW() WHERE id=$5",
-      [nextStatus, nextPayStatus, nextTracking, nextCourier, orderId]
+      "UPDATE orders SET status=$1, payment_status=$2, tracking_number=$3, courier=$4, return_reason=$5, status_history=$6::jsonb, updated_at=NOW() WHERE id=$7",
+      [nextStatus, nextPayStatus, nextTracking, nextCourier, nextReturnReason, JSON.stringify(history), orderId]
     );
 
-    const wasActive = !["Cancelled", "Refunded"].includes(existing.status);
+    const wasActive = !["Cancelled", "Refunded"].includes(currentStatus);
     const nowClosed = ["Cancelled", "Refunded"].includes(nextStatus);
     if (patch.restock && wasActive && nowClosed) {
       const iRes = await client.query("SELECT product_id, qty FROM order_items WHERE order_id = $1", [orderId]);
@@ -1031,6 +1299,547 @@ export async function updateOrder(orderId, patch = {}) {
   } finally {
     client.release();
   }
+}
+
+/* ---------- Customer OAuth, Sessions, Profile & Account ---------- */
+export async function createOAuthState({ stateHash, codeVerifier, nonce, returnTo, expiresAt }) {
+  const db = getDb();
+  await db.sql`DELETE FROM oauth_states WHERE expires_at < ${Date.now()}`;
+  await db.sql`
+    INSERT INTO oauth_states (state_hash, code_verifier, nonce, return_to, expires_at)
+    VALUES (${stateHash}, ${codeVerifier}, ${nonce}, ${returnTo || "/"}, ${expiresAt})
+  `;
+}
+
+export async function consumeOAuthState(stateHash) {
+  if (!stateHash) return null;
+  const rows = await getDb().sql`
+    DELETE FROM oauth_states WHERE state_hash = ${stateHash} RETURNING *
+  `;
+  if (!rows.length) return null;
+  const row = rows[0];
+  if (Number(row.expires_at) < Date.now()) return null;
+  return {
+    stateHash: row.state_hash,
+    codeVerifier: row.code_verifier,
+    nonce: row.nonce,
+    returnTo: row.return_to
+  };
+}
+
+export async function upsertGoogleUser({ googleUid, email, fullName, profilePicture, emailVerified = true }) {
+  const cleanEmail = String(email || "").trim().toLowerCase();
+  const cleanUid = String(googleUid || "").trim();
+  if (!cleanEmail || !cleanUid || !emailVerified) {
+    throw new HttpError(400, "Verified Google account identity is required.");
+  }
+  const cleanName = String(fullName || cleanEmail.split("@")[0]).trim().slice(0, 120);
+  const cleanPic = String(profilePicture || "").trim().slice(0, 500);
+
+  const client = await getDb().pool.connect();
+  try {
+    await client.query("BEGIN");
+    let res = await client.query("SELECT * FROM users WHERE google_uid = $1 FOR UPDATE", [cleanUid]);
+    if (!res.rows.length) {
+      res = await client.query("SELECT * FROM users WHERE LOWER(email) = $1 FOR UPDATE", [cleanEmail]);
+    }
+    if (res.rows.length) {
+      const existing = res.rows[0];
+      const upd = await client.query(
+        `UPDATE users SET
+           google_uid = $1,
+           email = $2,
+           profile_picture = $3,
+           email_verified = TRUE,
+           full_name = CASE WHEN TRIM(full_name) = '' THEN $4 ELSE full_name END,
+           last_login_at = NOW(),
+           updated_at = NOW()
+         WHERE id = $5 RETURNING *`,
+        [cleanUid, cleanEmail, cleanPic || existing.profile_picture || "", cleanName, existing.id]
+      );
+      await client.query("COMMIT");
+      return mapUser(upd.rows[0]);
+    }
+    const id = `usr-${Date.now()}-${crypto.randomBytes(4).toString("hex")}`;
+    const ins = await client.query(
+      `INSERT INTO users (id, google_uid, full_name, email, profile_picture, email_verified)
+       VALUES ($1,$2,$3,$4,$5,TRUE) RETURNING *`,
+      [id, cleanUid, cleanName, cleanEmail, cleanPic]
+    );
+    await client.query("COMMIT");
+    return mapUser(ins.rows[0]);
+  } catch (err) {
+    await client.query("ROLLBACK").catch(() => { });
+    throw err;
+  } finally {
+    client.release();
+  }
+}
+
+export async function createCustomerSession(userId, userAgent = "") {
+  const db = getDb();
+  const now = Date.now();
+  await db.sql`DELETE FROM customer_sessions WHERE expires_at < ${now}`;
+  const token = crypto.randomBytes(32).toString("hex");
+  const tokenHash = crypto.createHash("sha256").update(token).digest("hex");
+  const expiresAt = now + CUSTOMER_SESSION_TTL_MS;
+  await db.sql`
+    INSERT INTO customer_sessions (token_hash, user_id, created_at, expires_at, user_agent)
+    VALUES (${tokenHash}, ${userId}, ${now}, ${expiresAt}, ${String(userAgent || "").slice(0, 240)})
+  `;
+  return { token, expiresAt };
+}
+
+export async function getCustomerBySessionToken(token) {
+  if (!token || typeof token !== "string") return null;
+  const db = getDb();
+  const tokenHash = crypto.createHash("sha256").update(token).digest("hex");
+  const rows = await db.sql`
+    SELECT u.*, cs.expires_at AS sess_expires_at
+    FROM customer_sessions cs
+    JOIN users u ON u.id = cs.user_id
+    WHERE cs.token_hash = ${tokenHash}
+  `;
+  if (!rows.length) return null;
+  if (Number(rows[0].sess_expires_at) < Date.now()) {
+    await db.sql`DELETE FROM customer_sessions WHERE token_hash = ${tokenHash}`;
+    return null;
+  }
+  return mapUser(rows[0]);
+}
+
+export async function deleteCustomerSession(token) {
+  if (!token) return;
+  const tokenHash = crypto.createHash("sha256").update(token).digest("hex");
+  await getDb().sql`DELETE FROM customer_sessions WHERE token_hash = ${tokenHash}`;
+}
+
+export async function updateCustomerProfile(userId, patch = {}) {
+  const db = getDb();
+  const rows = await db.sql`SELECT * FROM users WHERE id = ${userId}`;
+  if (!rows.length) throw new HttpError(404, "Account not found.");
+  const existing = rows[0];
+  const fullName = patch.fullName !== undefined ? String(patch.fullName).trim().slice(0, 120) : existing.full_name;
+  if (!fullName) throw new HttpError(400, "Full name cannot be empty.");
+  const phone = patch.phone !== undefined ? String(patch.phone).trim().slice(0, 24) : existing.phone;
+  if (phone && !/^[+\d\s()-]{7,24}$/.test(phone)) throw new HttpError(400, "Please enter a valid mobile number.");
+  const dateOfBirth = patch.dateOfBirth !== undefined ? String(patch.dateOfBirth).trim().slice(0, 20) : existing.date_of_birth;
+  if (dateOfBirth && !/^\d{4}-\d{2}-\d{2}$/.test(dateOfBirth)) throw new HttpError(400, "Date of birth must be in YYYY-MM-DD format.");
+  const allowedGenders = new Set(["", "Male", "Female", "Other", "Prefer not to say"]);
+  const gender = patch.gender !== undefined ? String(patch.gender).trim() : existing.gender;
+  if (!allowedGenders.has(gender)) throw new HttpError(400, "Invalid gender option.");
+
+  const updated = await db.sql`
+    UPDATE users SET full_name = ${fullName}, phone = ${phone}, date_of_birth = ${dateOfBirth}, gender = ${gender}, updated_at = NOW()
+    WHERE id = ${userId} RETURNING *
+  `;
+  return mapUser(updated[0]);
+}
+
+export async function deleteCustomerAccount(userId) {
+  const client = await getDb().pool.connect();
+  try {
+    await client.query("BEGIN");
+    const chk = await client.query("SELECT id FROM users WHERE id = $1 FOR UPDATE", [userId]);
+    if (!chk.rows.length) throw new HttpError(404, "Account not found.");
+    await client.query(
+      `UPDATE orders SET
+         user_id = NULL,
+         customer_name = 'Deleted Customer',
+         customer_phone = '',
+         customer_email = 'deleted@anonymized.local',
+         addr_line1 = '[Removed on account deletion]',
+         addr_area = '',
+         addr_notes = ''
+       WHERE user_id = $1`,
+      [userId]
+    );
+    await client.query("UPDATE reviews SET user_id = NULL WHERE user_id = $1", [userId]);
+    await client.query("DELETE FROM users WHERE id = $1", [userId]);
+    await client.query("COMMIT");
+    return { deleted: true };
+  } catch (err) {
+    await client.query("ROLLBACK").catch(() => { });
+    throw err;
+  } finally {
+    client.release();
+  }
+}
+
+/* ---------- Customer Addresses ---------- */
+export async function listAddresses(userId) {
+  const rows = await getDb().sql`
+    SELECT * FROM user_addresses WHERE user_id = ${userId} ORDER BY is_default DESC, updated_at DESC
+  `;
+  return rows.map(mapAddress);
+}
+
+function validateAddressPayload(payload) {
+  const fullName = String(payload.fullName || "").trim().slice(0, 120);
+  const phone = String(payload.phone || "").trim().slice(0, 24);
+  const houseLine = String(payload.houseLine || payload.line1 || "").trim().slice(0, 220);
+  const streetArea = String(payload.streetArea || payload.area || "").trim().slice(0, 220);
+  const city = String(payload.city || "").trim().slice(0, 80);
+  const state = String(payload.state || "").trim().slice(0, 80);
+  const pincode = String(payload.pincode || "").trim();
+  const landmark = String(payload.landmark || "").trim().slice(0, 160);
+  const addressType = String(payload.addressType || payload.type || "Home").trim().slice(0, 32) || "Home";
+  if (!fullName || !phone || !houseLine || !city || !state || !/^\d{6}$/.test(pincode)) {
+    throw new HttpError(400, "Full name, phone, house/building line, city, state, and a 6-digit PIN code are required.");
+  }
+  return { fullName, phone, houseLine, streetArea, city, state, pincode, landmark, addressType, isDefault: Boolean(payload.isDefault) };
+}
+
+export async function createAddress(userId, payload) {
+  const addr = validateAddressPayload(payload);
+  const id = `addr-${Date.now()}-${crypto.randomBytes(3).toString("hex")}`;
+  const client = await getDb().pool.connect();
+  try {
+    await client.query("BEGIN");
+    const cntRes = await client.query("SELECT COUNT(*)::int AS cnt FROM user_addresses WHERE user_id = $1", [userId]);
+    const shouldDefault = addr.isDefault || cntRes.rows[0].cnt === 0;
+    if (shouldDefault) {
+      await client.query("UPDATE user_addresses SET is_default = FALSE WHERE user_id = $1", [userId]);
+    }
+    const ins = await client.query(
+      `INSERT INTO user_addresses (
+        id, user_id, full_name, phone, house_line, street_area, city, state,
+        pincode, landmark, address_type, is_default
+      ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12) RETURNING *`,
+      [id, userId, addr.fullName, addr.phone, addr.houseLine, addr.streetArea, addr.city, addr.state, addr.pincode, addr.landmark, addr.addressType, shouldDefault]
+    );
+    await client.query("COMMIT");
+    return mapAddress(ins.rows[0]);
+  } catch (err) {
+    await client.query("ROLLBACK").catch(() => { });
+    throw err;
+  } finally {
+    client.release();
+  }
+}
+
+export async function updateAddress(userId, addrId, payload) {
+  const addr = validateAddressPayload(payload);
+  const client = await getDb().pool.connect();
+  try {
+    await client.query("BEGIN");
+    const ex = await client.query("SELECT * FROM user_addresses WHERE id = $1 AND user_id = $2 FOR UPDATE", [addrId, userId]);
+    if (!ex.rows.length) throw new HttpError(404, "Address not found.");
+    const nextDefault = addr.isDefault ? true : Boolean(ex.rows[0].is_default);
+    if (nextDefault) {
+      await client.query("UPDATE user_addresses SET is_default = FALSE WHERE user_id = $1 AND id != $2", [userId, addrId]);
+    }
+    const upd = await client.query(
+      `UPDATE user_addresses SET
+         full_name=$1, phone=$2, house_line=$3, street_area=$4, city=$5, state=$6,
+         pincode=$7, landmark=$8, address_type=$9, is_default=$10, updated_at=NOW()
+       WHERE id=$11 AND user_id=$12 RETURNING *`,
+      [addr.fullName, addr.phone, addr.houseLine, addr.streetArea, addr.city, addr.state, addr.pincode, addr.landmark, addr.addressType, nextDefault, addrId, userId]
+    );
+    await client.query("COMMIT");
+    return mapAddress(upd.rows[0]);
+  } catch (err) {
+    await client.query("ROLLBACK").catch(() => { });
+    throw err;
+  } finally {
+    client.release();
+  }
+}
+
+export async function setDefaultAddress(userId, addrId) {
+  const client = await getDb().pool.connect();
+  try {
+    await client.query("BEGIN");
+    const ex = await client.query("SELECT id FROM user_addresses WHERE id = $1 AND user_id = $2", [addrId, userId]);
+    if (!ex.rows.length) throw new HttpError(404, "Address not found.");
+    await client.query("UPDATE user_addresses SET is_default = FALSE WHERE user_id = $1", [userId]);
+    await client.query("UPDATE user_addresses SET is_default = TRUE, updated_at = NOW() WHERE id = $1 AND user_id = $2", [addrId, userId]);
+    await client.query("COMMIT");
+    return listAddresses(userId);
+  } catch (err) {
+    await client.query("ROLLBACK").catch(() => { });
+    throw err;
+  } finally {
+    client.release();
+  }
+}
+
+export async function deleteAddress(userId, addrId) {
+  const client = await getDb().pool.connect();
+  try {
+    await client.query("BEGIN");
+    const ex = await client.query("DELETE FROM user_addresses WHERE id = $1 AND user_id = $2 RETURNING is_default", [addrId, userId]);
+    if (!ex.rows.length) throw new HttpError(404, "Address not found.");
+    if (ex.rows[0].is_default) {
+      const next = await client.query("SELECT id FROM user_addresses WHERE user_id = $1 ORDER BY updated_at DESC LIMIT 1", [userId]);
+      if (next.rows.length) {
+        await client.query("UPDATE user_addresses SET is_default = TRUE WHERE id = $1", [next.rows[0].id]);
+      }
+    }
+    await client.query("COMMIT");
+    return listAddresses(userId);
+  } catch (err) {
+    await client.query("ROLLBACK").catch(() => { });
+    throw err;
+  } finally {
+    client.release();
+  }
+}
+
+/* ---------- Persistent Customer Cart ---------- */
+function normalizeCartItems(rawItems) {
+  if (!Array.isArray(rawItems)) return [];
+  const merged = new Map();
+  for (const it of rawItems) {
+    const productId = String(it?.productId || it?.id || "").trim();
+    if (!productId) continue;
+    const variant = String(it?.variant || "").trim().slice(0, 80);
+    const qty = Math.floor(Number(it?.qty));
+    if (!Number.isFinite(qty) || qty < 1) continue;
+    const key = `${productId}::${variant}`;
+    const prev = merged.get(key);
+    merged.set(key, { productId, variant, qty: Math.min(999, (prev ? prev.qty : 0) + qty) });
+  }
+  return [...merged.values()];
+}
+
+export async function getCartRaw(userId) {
+  const rows = await getDb().sql`SELECT items FROM carts WHERE user_id = ${userId}`;
+  return rows.length ? normalizeCartItems(parseJsonSafe(rows[0].items, [])) : [];
+}
+
+async function saveCartRaw(userId, items) {
+  const clean = normalizeCartItems(items);
+  await getDb().sql`
+    INSERT INTO carts (id, user_id, items, updated_at)
+    VALUES (${`cart-${userId}`}, ${userId}, ${JSON.stringify(clean)}::jsonb, NOW())
+    ON CONFLICT (user_id) DO UPDATE SET items = EXCLUDED.items, updated_at = NOW()
+  `;
+  return clean;
+}
+
+export async function getHydratedCart(userId, promoCode = "") {
+  const [rawItems, settings] = await Promise.all([getCartRaw(userId), getPublicSettings()]);
+  const db = getDb();
+  const items = [];
+  let subtotal = 0;
+  const warnings = [];
+
+  for (const entry of rawItems) {
+    const prod = await getProduct(entry.productId);
+    if (!prod) {
+      warnings.push("A product in your cart is no longer available and was skipped.");
+      continue;
+    }
+    if (prod.stock <= 0) warnings.push(`"${prod.name}" is currently out of stock.`);
+    const effectiveQty = prod.stock > 0 ? Math.min(Math.max(entry.qty, prod.moq || 1), prod.stock) : entry.qty;
+    const lineTotal = prod.stock > 0 ? prod.price * effectiveQty : 0;
+    subtotal += lineTotal;
+    items.push({
+      id: prod.id,
+      productId: prod.id,
+      variant: entry.variant || "",
+      qty: effectiveQty,
+      requestedQty: entry.qty,
+      price: prod.price,
+      mrp: prod.mrp,
+      name: prod.name,
+      subtitle: prod.subtitle,
+      image: prod.image,
+      unit: prod.unit,
+      moq: prod.moq,
+      stock: prod.stock,
+      inStock: prod.stock > 0,
+      lineTotal
+    });
+  }
+
+  const reqPromo = String(promoCode || "").trim().toUpperCase();
+  const validPromo = String(settings.promoCode || "TAJ10").toUpperCase();
+  const appliedPromo = reqPromo && reqPromo === validPromo ? validPromo : "";
+  const discount = appliedPromo ? Math.round((subtotal * (Number(settings.promoDiscountPercent) || 10)) / 100) : 0;
+  const afterDisc = Math.max(0, subtotal - discount);
+  const threshold = Number(settings.freeShippingThreshold) || 1500;
+  const shipping = subtotal > 0 ? (afterDisc >= threshold ? 0 : Number(settings.shippingFee) || 120) : 0;
+  const total = afterDisc + shipping;
+  const count = items.reduce((s, it) => s + (it.inStock ? it.qty : 0), 0);
+
+  void db;
+  return {
+    items,
+    summary: {
+      count,
+      subtotal,
+      discount,
+      appliedPromo,
+      shipping,
+      freeShippingThreshold: threshold,
+      freeShippingRemaining: Math.max(0, threshold - afterDisc),
+      total,
+      warnings
+    }
+  };
+}
+
+export async function setCartItems(userId, items) {
+  const clean = normalizeCartItems(items);
+  const bounded = [];
+  for (const it of clean) {
+    const prod = await getProduct(it.productId);
+    if (!prod || prod.stock <= 0) continue;
+    const qty = Math.min(Math.max(it.qty, Math.max(1, prod.moq || 1)), prod.stock);
+    bounded.push({ productId: it.productId, variant: it.variant, qty });
+  }
+  await saveCartRaw(userId, bounded);
+  return getHydratedCart(userId);
+}
+
+export async function addOrUpdateCartItem(userId, { productId, id, qty = 1, variant = "", mode = "add" } = {}) {
+  const pid = String(productId || id || "").trim();
+  const prod = await getProduct(pid);
+  if (!prod) throw new HttpError(404, "Product not found.");
+  if (prod.stock <= 0) throw new HttpError(409, `"${prod.name}" is currently out of stock.`);
+
+  const cleanVar = String(variant || "").trim().slice(0, 80);
+  const current = await getCartRaw(userId);
+  const idx = current.findIndex((x) => x.productId === pid && x.variant === cleanVar);
+  const reqQty = Math.floor(Number(qty));
+  if (!Number.isFinite(reqQty)) throw new HttpError(400, "Invalid quantity.");
+
+  if (mode === "set") {
+    if (reqQty <= 0) {
+      if (idx >= 0) current.splice(idx, 1);
+    } else {
+      const clamped = Math.min(Math.max(reqQty, prod.moq || 1), prod.stock);
+      if (idx >= 0) current[idx].qty = clamped;
+      else current.push({ productId: pid, variant: cleanVar, qty: clamped });
+    }
+  } else {
+    const delta = Math.max(1, reqQty);
+    const nextQty = idx >= 0 ? current[idx].qty + delta : Math.max(delta, prod.moq || 1);
+    const clamped = Math.min(nextQty, prod.stock);
+    if (idx >= 0) current[idx].qty = clamped;
+    else current.push({ productId: pid, variant: cleanVar, qty: clamped });
+  }
+
+  await saveCartRaw(userId, current);
+  return getHydratedCart(userId);
+}
+
+export async function removeCartItem(userId, productId, variant = null) {
+  const current = await getCartRaw(userId);
+  const next = current.filter((x) => {
+    if (x.productId !== productId) return true;
+    if (variant === null) return false;
+    return x.variant !== String(variant);
+  });
+  await saveCartRaw(userId, next);
+  return getHydratedCart(userId);
+}
+
+export async function clearCart(userId) {
+  await saveCartRaw(userId, []);
+  return getHydratedCart(userId);
+}
+
+export async function mergeGuestCart(userId, guestItems) {
+  const existing = await getCartRaw(userId);
+  const incoming = normalizeCartItems(guestItems);
+  return setCartItems(userId, normalizeCartItems([...existing, ...incoming]));
+}
+
+/* ---------- Persistent Customer Wishlist ---------- */
+export async function getWishlistIds(userId) {
+  const rows = await getDb().sql`SELECT product_ids FROM wishlists WHERE user_id = ${userId}`;
+  const ids = rows.length ? parseJsonSafe(rows[0].product_ids, []) : [];
+  return Array.isArray(ids) ? [...new Set(ids.map((x) => String(x)).filter(Boolean))] : [];
+}
+
+async function saveWishlistIds(userId, ids) {
+  const clean = [...new Set((Array.isArray(ids) ? ids : []).map((x) => String(x)).filter(Boolean))];
+  await getDb().sql`
+    INSERT INTO wishlists (id, user_id, product_ids, updated_at)
+    VALUES (${`wish-${userId}`}, ${userId}, ${JSON.stringify(clean)}::jsonb, NOW())
+    ON CONFLICT (user_id) DO UPDATE SET product_ids = EXCLUDED.product_ids, updated_at = NOW()
+  `;
+  return clean;
+}
+
+export async function getHydratedWishlist(userId) {
+  const ids = await getWishlistIds(userId);
+  const products = (await Promise.all(ids.map((id) => getProduct(id)))).filter(Boolean);
+  return { productIds: products.map((p) => p.id), products };
+}
+
+export async function toggleWishlistItem(userId, productId) {
+  const pid = String(productId || "").trim();
+  if (!(await getProduct(pid))) throw new HttpError(404, "Product not found.");
+  const ids = await getWishlistIds(userId);
+  const idx = ids.indexOf(pid);
+  let added = false;
+  if (idx >= 0) ids.splice(idx, 1);
+  else {
+    ids.unshift(pid);
+    added = true;
+  }
+  await saveWishlistIds(userId, ids);
+  return { added, ...(await getHydratedWishlist(userId)) };
+}
+
+export async function mergeWishlist(userId, guestIds) {
+  const existing = await getWishlistIds(userId);
+  const incoming = [];
+  if (Array.isArray(guestIds)) {
+    for (const id of guestIds) {
+      if (await getProduct(String(id))) incoming.push(String(id));
+    }
+  }
+  await saveWishlistIds(userId, [...incoming, ...existing]);
+  return getHydratedWishlist(userId);
+}
+
+/* ---------- Admin Customer Management ---------- */
+export async function listCustomersAdmin(query = "") {
+  const clean = String(query || "").trim().toLowerCase();
+  const db = getDb();
+  const { rows } = clean
+    ? await db.pool.query(
+        `SELECT u.*,
+           (SELECT COUNT(*)::int FROM orders o WHERE o.user_id = u.id) AS order_count,
+           (SELECT COALESCE(SUM(o.total), 0)::numeric FROM orders o WHERE o.user_id = u.id AND o.status NOT IN ('Cancelled','Refunded')) AS total_spent
+         FROM users u
+         WHERE LOWER(u.full_name) LIKE $1 OR LOWER(u.email) LIKE $1 OR LOWER(u.phone) LIKE $1
+         ORDER BY u.last_login_at DESC`,
+        [`%${clean}%`]
+      )
+    : await db.pool.query(
+        `SELECT u.*,
+           (SELECT COUNT(*)::int FROM orders o WHERE o.user_id = u.id) AS order_count,
+           (SELECT COALESCE(SUM(o.total), 0)::numeric FROM orders o WHERE o.user_id = u.id AND o.status NOT IN ('Cancelled','Refunded')) AS total_spent
+         FROM users u
+         ORDER BY u.last_login_at DESC`
+      );
+  return rows.map((r) => ({
+    ...mapUser(r),
+    orderCount: Number(r.order_count || 0),
+    totalSpent: Number(r.total_spent || 0)
+  }));
+}
+
+export async function getCustomerDetailAdmin(userId) {
+  const rows = await getDb().sql`SELECT * FROM users WHERE id = ${userId}`;
+  if (!rows.length) throw new HttpError(404, "Customer not found.");
+  const [addresses, orders, wishlist] = await Promise.all([
+    listAddresses(userId),
+    listOrdersForUser(userId),
+    getWishlistIds(userId)
+  ]);
+  return {
+    customer: mapUser(rows[0]),
+    addresses,
+    orders,
+    wishlistCount: wishlist.length
+  };
 }
 
 /* ---------- Tickets ---------- */
@@ -1087,8 +1896,8 @@ export async function getUnreadCounts() {
   const seen = await getAdminSeen();
   const db = getDb();
   const [o] = seen.orders
-    ? await db.sql`SELECT COUNT(*)::int AS cnt FROM orders WHERE status = 'Placed' AND created_at > ${seen.orders}::timestamptz`
-    : await db.sql`SELECT COUNT(*)::int AS cnt FROM orders WHERE status = 'Placed'`;
+    ? await db.sql`SELECT COUNT(*)::int AS cnt FROM orders WHERE status IN ('Placed','Order Placed') AND created_at > ${seen.orders}::timestamptz`
+    : await db.sql`SELECT COUNT(*)::int AS cnt FROM orders WHERE status IN ('Placed','Order Placed')`;
   const [p] = seen.products
     ? await db.sql`SELECT COUNT(*)::int AS cnt FROM products WHERE stock <= 5 AND updated_at > ${seen.products}::timestamptz`
     : await db.sql`SELECT COUNT(*)::int AS cnt FROM products WHERE stock <= 5`;
@@ -1131,23 +1940,28 @@ export async function getStorefrontSnapshot() {
 }
 
 export async function getDashboardData() {
-  const [storefront, orders, tickets, unread] = await Promise.all([
-    getStorefrontSnapshot(), listOrders(), listTickets(), getUnreadCounts()
+  const [storefront, orders, tickets, customers, unread] = await Promise.all([
+    getStorefrontSnapshot(), listOrders(), listTickets(), listCustomersAdmin(), getUnreadCounts()
   ]);
   const revenue = orders.reduce((s, o) => s + Number(o.total || 0), 0);
   return {
     ...storefront,
     orders,
     tickets,
+    customers,
     unread,
     stats: {
       products: storefront.products.length,
       categories: Math.max(0, storefront.categories.length - 1),
+      customers: customers.length,
       orders: orders.length,
-      placed: orders.filter((o) => o.status === "Placed").length,
-      packed: orders.filter((o) => o.status === "Packed").length,
+      placed: orders.filter((o) => o.status === "Order Placed" || o.status === "Placed").length,
+      paymentConfirmed: orders.filter((o) => o.status === "Payment Confirmed").length,
+      packed: orders.filter((o) => o.status === "Processing" || o.status === "Packed").length,
       shipped: orders.filter((o) => o.status === "Shipped").length,
+      outForDelivery: orders.filter((o) => o.status === "Out for Delivery").length,
       delivered: orders.filter((o) => o.status === "Delivered").length,
+      returnRequested: orders.filter((o) => o.status === "Return Requested").length,
       cancelled: orders.filter((o) => o.status === "Cancelled" || o.status === "Refunded").length,
       lowStock: storefront.products.filter((p) => Number(p.stock) <= 5).length,
       revenue,

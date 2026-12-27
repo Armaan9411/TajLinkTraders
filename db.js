@@ -14,6 +14,38 @@ const { DatabaseSync } = require("node:sqlite");
 const DATA_DIR = path.join(__dirname, "data");
 const DEFAULT_DB_PATH = process.env.TAJLINK_DB_PATH || path.join(DATA_DIR, "tajlink.db");
 const SESSION_TTL_MS = 24 * 60 * 60 * 1000; // 24 hours
+const CUSTOMER_SESSION_TTL_MS = 7 * 24 * 60 * 60 * 1000; // 7 days
+
+const CANONICAL_ORDER_STATUSES = [
+  "Order Placed",
+  "Payment Confirmed",
+  "Processing",
+  "Shipped",
+  "Out for Delivery",
+  "Delivered",
+  "Cancelled",
+  "Return Requested",
+  "Refunded"
+];
+const ALLOWED_ORDER_STATUSES = new Set([...CANONICAL_ORDER_STATUSES, "Placed", "Packed"]);
+const ALLOWED_PAYMENT_STATUSES = new Set(["Pending", "Paid", "Failed", "Refunded"]);
+const ALLOWED_PAYMENTS = new Set(["Cash on Delivery (COD)", "UPI / QR Instant", "Bank Transfer / NEFT"]);
+
+function normalizeStatusDisplay(status) {
+  if (status === "Placed") return "Order Placed";
+  if (status === "Packed") return "Processing";
+  return status;
+}
+
+function parseJsonSafe(raw, fallback) {
+  if (raw == null || raw === "") return fallback;
+  if (typeof raw !== "string") return raw;
+  try {
+    return JSON.parse(raw);
+  } catch {
+    return fallback;
+  }
+}
 
 function loadSeedData() {
   const seedFile = path.join(__dirname, "data.js");
@@ -195,6 +227,72 @@ class TajlinkDB {
         expires_at INTEGER NOT NULL
       );
 
+      CREATE TABLE IF NOT EXISTS users (
+        id TEXT PRIMARY KEY,
+        google_uid TEXT UNIQUE NOT NULL,
+        full_name TEXT NOT NULL,
+        email TEXT UNIQUE NOT NULL,
+        profile_picture TEXT NOT NULL DEFAULT '',
+        phone TEXT NOT NULL DEFAULT '',
+        date_of_birth TEXT NOT NULL DEFAULT '',
+        gender TEXT NOT NULL DEFAULT '',
+        email_verified INTEGER NOT NULL DEFAULT 1,
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL,
+        last_login_at TEXT NOT NULL
+      );
+
+      CREATE TABLE IF NOT EXISTS customer_sessions (
+        token_hash TEXT PRIMARY KEY,
+        user_id TEXT NOT NULL,
+        created_at INTEGER NOT NULL,
+        expires_at INTEGER NOT NULL,
+        user_agent TEXT NOT NULL DEFAULT '',
+        FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+      );
+
+      CREATE TABLE IF NOT EXISTS oauth_states (
+        state_hash TEXT PRIMARY KEY,
+        code_verifier TEXT NOT NULL,
+        nonce TEXT NOT NULL,
+        return_to TEXT NOT NULL DEFAULT '/',
+        expires_at INTEGER NOT NULL
+      );
+
+      CREATE TABLE IF NOT EXISTS user_addresses (
+        id TEXT PRIMARY KEY,
+        user_id TEXT NOT NULL,
+        full_name TEXT NOT NULL,
+        phone TEXT NOT NULL,
+        house_line TEXT NOT NULL,
+        street_area TEXT NOT NULL DEFAULT '',
+        city TEXT NOT NULL,
+        state TEXT NOT NULL,
+        pincode TEXT NOT NULL,
+        landmark TEXT NOT NULL DEFAULT '',
+        address_type TEXT NOT NULL DEFAULT 'Home',
+        is_default INTEGER NOT NULL DEFAULT 0,
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL,
+        FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+      );
+
+      CREATE TABLE IF NOT EXISTS carts (
+        id TEXT PRIMARY KEY,
+        user_id TEXT UNIQUE NOT NULL,
+        items TEXT NOT NULL DEFAULT '[]',
+        updated_at TEXT NOT NULL,
+        FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+      );
+
+      CREATE TABLE IF NOT EXISTS wishlists (
+        id TEXT PRIMARY KEY,
+        user_id TEXT UNIQUE NOT NULL,
+        product_ids TEXT NOT NULL DEFAULT '[]',
+        updated_at TEXT NOT NULL,
+        FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+      );
+
       CREATE INDEX IF NOT EXISTS idx_products_category ON products(category);
       CREATE INDEX IF NOT EXISTS idx_products_featured ON products(featured DESC, created_at DESC);
       CREATE INDEX IF NOT EXISTS idx_reviews_product ON reviews(product_id);
@@ -203,6 +301,13 @@ class TajlinkDB {
       CREATE INDEX IF NOT EXISTS idx_order_items_order ON order_items(order_id);
       CREATE INDEX IF NOT EXISTS idx_tickets_created ON tickets(created_at DESC);
       CREATE INDEX IF NOT EXISTS idx_categories_sort ON categories(sort_order ASC);
+      CREATE INDEX IF NOT EXISTS idx_users_email ON users(LOWER(email));
+      CREATE INDEX IF NOT EXISTS idx_users_google_uid ON users(google_uid);
+      CREATE INDEX IF NOT EXISTS idx_customer_sessions_user ON customer_sessions(user_id);
+      CREATE INDEX IF NOT EXISTS idx_customer_sessions_exp ON customer_sessions(expires_at);
+      CREATE INDEX IF NOT EXISTS idx_oauth_states_exp ON oauth_states(expires_at);
+      CREATE INDEX IF NOT EXISTS idx_user_addresses_user ON user_addresses(user_id);
+      CREATE UNIQUE INDEX IF NOT EXISTS idx_user_addresses_single_default ON user_addresses(user_id) WHERE is_default = 1;
     `);
     this.migrateOrdersSchema();
   }
@@ -223,9 +328,25 @@ class TajlinkDB {
     if (!cols.has("updated_at")) {
       this.db.exec("ALTER TABLE orders ADD COLUMN updated_at TEXT NOT NULL DEFAULT ''");
     }
-    // Migrate legacy status names to the new seller workflow: Placed -> Packed -> Shipped -> Delivered
+    if (!cols.has("user_id")) {
+      this.db.exec("ALTER TABLE orders ADD COLUMN user_id TEXT");
+    }
+    if (!cols.has("return_reason")) {
+      this.db.exec("ALTER TABLE orders ADD COLUMN return_reason TEXT NOT NULL DEFAULT ''");
+    }
+    if (!cols.has("status_history")) {
+      this.db.exec("ALTER TABLE orders ADD COLUMN status_history TEXT NOT NULL DEFAULT '[]'");
+    }
+    const revCols = new Set(
+      this.db.prepare("PRAGMA table_info(reviews)").all().map((c) => c.name)
+    );
+    if (!revCols.has("user_id")) {
+      this.db.exec("ALTER TABLE reviews ADD COLUMN user_id TEXT");
+    }
+    // Create indexes on columns that may have just been added via ALTER TABLE
     this.db.exec(`
-      UPDATE orders SET status = 'Placed' WHERE status IN ('Pending', 'Confirmed');
+      CREATE INDEX IF NOT EXISTS idx_orders_user_created ON orders(user_id, created_at DESC);
+      CREATE INDEX IF NOT EXISTS idx_reviews_user ON reviews(user_id);
       UPDATE orders SET updated_at = created_at WHERE updated_at = '';
     `);
   }
@@ -482,9 +603,52 @@ class TajlinkDB {
     };
   }
 
-  mapOrder(row, items) {
+  mapUser(row) {
+    if (!row) return null;
     return {
       id: row.id,
+      googleUid: row.google_uid,
+      fullName: row.full_name,
+      email: row.email,
+      profilePicture: row.profile_picture || "",
+      phone: row.phone || "",
+      dateOfBirth: row.date_of_birth || "",
+      gender: row.gender || "",
+      emailVerified: Boolean(row.email_verified),
+      createdAt: row.created_at,
+      updatedAt: row.updated_at,
+      lastLoginAt: row.last_login_at
+    };
+  }
+
+  mapAddress(row) {
+    if (!row) return null;
+    return {
+      id: row.id,
+      userId: row.user_id,
+      fullName: row.full_name,
+      phone: row.phone,
+      houseLine: row.house_line,
+      streetArea: row.street_area || "",
+      city: row.city,
+      state: row.state,
+      pincode: row.pincode,
+      landmark: row.landmark || "",
+      addressType: row.address_type || "Home",
+      isDefault: Boolean(row.is_default),
+      createdAt: row.created_at,
+      updatedAt: row.updated_at
+    };
+  }
+
+  mapOrder(row, items) {
+    const rawHistory = parseJsonSafe(row.status_history, []);
+    const statusHistory = Array.isArray(rawHistory) && rawHistory.length
+      ? rawHistory
+      : [{ status: normalizeStatusDisplay(row.status), at: row.date, note: "Order recorded" }];
+    return {
+      id: row.id,
+      userId: row.user_id || null,
       date: row.date,
       customer: {
         name: row.customer_name,
@@ -502,9 +666,11 @@ class TajlinkDB {
       },
       paymentMethod: row.payment_method,
       paymentStatus: row.payment_status || "Pending",
-      status: row.status,
+      status: normalizeStatusDisplay(row.status),
       trackingNumber: row.tracking_number || "",
       courier: row.courier || "",
+      returnReason: row.return_reason || "",
+      statusHistory,
       updatedAt: row.updated_at || row.date,
       promoCode: row.promo_code,
       items: items.map((it) => ({
@@ -527,6 +693,7 @@ class TajlinkDB {
     const parsed = raw ? JSON.parse(raw) : {};
     delete parsed.ownerPin;
     delete parsed.ownerPinHash;
+    if (parsed.codEnabled === undefined) parsed.codEnabled = true;
     return parsed;
   }
 
@@ -553,6 +720,7 @@ class TajlinkDB {
       upiId: String(patch.upiId ?? current.upiId ?? "tajlinkhandicraft@okaxis").trim(),
       upiQrImage: String(patch.upiQrImage ?? current.upiQrImage ?? "").trim(),
       upiNote: String(patch.upiNote ?? current.upiNote ?? "").trim(),
+      codEnabled: patch.codEnabled === undefined ? current.codEnabled !== false : Boolean(patch.codEnabled),
       socials: {
         ...(current.socials || {}),
         ...(patch.socials || {})
@@ -810,9 +978,9 @@ class TajlinkDB {
     return rows.map((r) => this.mapReview(r));
   }
 
-  createReview(payload) {
+  createReview(payload, authUser = null) {
     const productId = String(payload.productId || "").trim();
-    const author = String(payload.author || "").trim();
+    const author = String(payload.author || (authUser ? authUser.fullName : "")).trim();
     const title = String(payload.title || "").trim();
     const comment = String(payload.comment || "").trim();
     const rating = Math.max(1, Math.min(5, Math.round(Number(payload.rating) || 5)));
@@ -822,12 +990,13 @@ class TajlinkDB {
 
     const now = new Date().toISOString();
     const id = `rev-${Date.now()}-${crypto.randomBytes(2).toString("hex")}`;
+    const userId = authUser ? authUser.id : null;
     this.db
       .prepare(`
-        INSERT INTO reviews (id, product_id, author, location, rating, title, comment, date, verified, reply, created_at)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        INSERT INTO reviews (id, product_id, user_id, author, location, rating, title, comment, date, verified, reply, created_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       `)
-      .run(id, productId, author, String(payload.location || "").trim(), rating, title, comment, now.slice(0, 10), 1, "", now);
+      .run(id, productId, userId, author, String(payload.location || "").trim(), rating, title, comment, now.slice(0, 10), 1, "", now);
 
     return this.mapReview(this.db.prepare("SELECT * FROM reviews WHERE id = ?").get(id));
   }
@@ -845,32 +1014,69 @@ class TajlinkDB {
   }
 
   /* ---------- Orders (Atomic Stock Decrement & Server-Side Totals) ---------- */
-  createOrder(payload) {
+  createOrder(payload, authUser = null) {
     const items = Array.isArray(payload.items) ? payload.items : [];
-    const customer = payload.customer || {};
-    const address = payload.address || {};
+    const settings = this.getPublicSettings();
     if (!items.length) throw new HttpError(400, "Order must contain at least one item.");
-    if (!String(customer.name || "").trim() || !String(customer.phone || "").trim() || !String(customer.email || "").trim()) {
+
+    let resolvedAddr = null;
+    if (payload.addressId && authUser) {
+      const saved = this.db
+        .prepare("SELECT * FROM user_addresses WHERE id = ? AND user_id = ?")
+        .get(String(payload.addressId).trim(), authUser.id);
+      if (!saved) throw new HttpError(404, "Selected delivery address was not found.");
+      resolvedAddr = {
+        fullName: saved.full_name,
+        phone: saved.phone,
+        line1: saved.house_line,
+        area: [saved.street_area, saved.landmark ? `Near ${saved.landmark}` : ""].filter(Boolean).join(", "),
+        city: saved.city,
+        state: saved.state,
+        pincode: saved.pincode,
+        type: saved.address_type || "Home",
+        notes: String(payload.address?.notes || "").trim()
+      };
+    }
+
+    const inputCustomer = payload.customer || {};
+    const inputAddr = payload.address || {};
+    const custName = String(resolvedAddr?.fullName || inputCustomer.name || (authUser ? authUser.fullName : "")).trim();
+    const custPhone = String(resolvedAddr?.phone || inputCustomer.phone || (authUser ? authUser.phone : "")).trim();
+    const custEmail = String(authUser ? authUser.email : (inputCustomer.email || "")).trim();
+
+    if (!custName || !custPhone || !custEmail) {
       throw new HttpError(400, "Customer name, phone, and email are required.");
     }
-    if (!String(address.line1 || "").trim() || !String(address.city || "").trim() || !String(address.state || "").trim() || !/^\d{6}$/.test(String(address.pincode || "").trim())) {
+
+    const addrLine1 = String(resolvedAddr?.line1 || inputAddr.line1 || inputAddr.houseLine || "").trim();
+    const addrArea = String(resolvedAddr?.area || inputAddr.area || inputAddr.streetArea || "").trim();
+    const addrCity = String(resolvedAddr?.city || inputAddr.city || "").trim();
+    const addrState = String(resolvedAddr?.state || inputAddr.state || "").trim();
+    const addrPincode = String(resolvedAddr?.pincode || inputAddr.pincode || "").trim();
+    const addrType = String(resolvedAddr?.type || inputAddr.type || inputAddr.addressType || "Home").trim();
+    const addrNotes = String(resolvedAddr?.notes || inputAddr.notes || "").trim();
+
+    if (!addrLine1 || !addrCity || !addrState || !/^\d{6}$/.test(addrPincode)) {
       throw new HttpError(400, "Complete delivery address with valid 6-digit PIN code is required.");
     }
 
-    const allowedPayments = new Set(["Cash on Delivery (COD)", "UPI / QR Instant", "Bank Transfer / NEFT"]);
-    const paymentMethod = allowedPayments.has(payload.paymentMethod)
-      ? payload.paymentMethod
-      : "Cash on Delivery (COD)";
+    const requestedPayment = String(payload.paymentMethod || "").trim();
+    const paymentMethod = ALLOWED_PAYMENTS.has(requestedPayment)
+      ? requestedPayment
+      : (settings.codEnabled !== false ? "Cash on Delivery (COD)" : "UPI / QR Instant");
+
+    if (paymentMethod === "Cash on Delivery (COD)" && settings.codEnabled === false) {
+      throw new HttpError(400, "Cash on Delivery is currently disabled by the store administrator. Please choose UPI or Bank Transfer.");
+    }
 
     return this.runInTransaction(() => {
-      const settings = this.getPublicSettings();
       let subtotal = 0;
       const lineItems = [];
 
       // Merge duplicate productIds so stock checks are exact
       const qtyMap = new Map();
       for (const it of items) {
-        const pid = String(it.id || "").trim();
+        const pid = String(it.id || it.productId || "").trim();
         const qty = Math.floor(Number(it.qty));
         if (!pid || !Number.isFinite(qty) || qty < 1) {
           throw new HttpError(400, "Invalid item or quantity in order.");
@@ -917,35 +1123,39 @@ class TajlinkDB {
       const total = afterDisc + shipping;
 
       const orderId = `TLT-${String(Date.now()).slice(-6)}${Math.floor(10 + Math.random() * 89)}`;
+      const history = JSON.stringify([{ status: "Order Placed", at: now, note: "Order placed by customer" }]);
 
       this.db
         .prepare(`
           INSERT INTO orders (
-            id, date, customer_name, customer_phone, customer_email,
+            id, user_id, date, customer_name, customer_phone, customer_email,
             addr_line1, addr_area, addr_city, addr_state, addr_pincode,
             addr_type, addr_notes, payment_method, payment_status, status,
-            tracking_number, courier, promo_code,
+            tracking_number, courier, return_reason, status_history, promo_code,
             subtotal, discount, shipping, total, created_at, updated_at
-          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         `)
         .run(
           orderId,
+          authUser ? authUser.id : null,
           now,
-          String(customer.name).trim(),
-          String(customer.phone).trim(),
-          String(customer.email).trim(),
-          String(address.line1).trim(),
-          String(address.area || "").trim(),
-          String(address.city).trim(),
-          String(address.state).trim(),
-          String(address.pincode).trim(),
-          String(address.type || "Home").trim(),
-          String(address.notes || "").trim(),
+          custName,
+          custPhone,
+          custEmail,
+          addrLine1,
+          addrArea,
+          addrCity,
+          addrState,
+          addrPincode,
+          addrType,
+          addrNotes,
           paymentMethod,
           "Pending",
-          "Placed",
+          "Order Placed",
           "",
           "",
+          "",
+          history,
           appliedPromo,
           subtotal,
           discount,
@@ -960,6 +1170,42 @@ class TajlinkDB {
       );
       for (const li of lineItems) {
         insItem.run(orderId, li.id, li.name, li.price, li.qty, li.image);
+      }
+
+      if (authUser && !payload.addressId && payload.saveAddress) {
+        const countRow = this.db.prepare("SELECT COUNT(*) AS cnt FROM user_addresses WHERE user_id = ?").get(authUser.id);
+        const addrId = `addr-${Date.now()}-${crypto.randomBytes(3).toString("hex")}`;
+        this.db
+          .prepare(`
+            INSERT INTO user_addresses (
+              id, user_id, full_name, phone, house_line, street_area, city, state,
+              pincode, landmark, address_type, is_default, created_at, updated_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+          `)
+          .run(
+            addrId,
+            authUser.id,
+            custName,
+            custPhone,
+            addrLine1,
+            String(inputAddr.streetArea || inputAddr.area || "").trim(),
+            addrCity,
+            addrState,
+            addrPincode,
+            String(inputAddr.landmark || "").trim(),
+            addrType,
+            countRow.cnt === 0 ? 1 : 0,
+            now,
+            now
+          );
+      }
+
+      if (authUser && payload.clearCart !== false) {
+        this.db
+          .prepare(
+            "INSERT INTO carts (id, user_id, items, updated_at) VALUES (?, ?, '[]', ?) ON CONFLICT(user_id) DO UPDATE SET items = '[]', updated_at = excluded.updated_at"
+          )
+          .run(`cart-${authUser.id}`, authUser.id, now);
       }
 
       return this.getOrder(orderId);
@@ -979,6 +1225,60 @@ class TajlinkDB {
     return rows.map((r) => this.mapOrder(r, selItems.all(r.id)));
   }
 
+  listOrdersForUser(userId) {
+    const rows = this.db
+      .prepare("SELECT * FROM orders WHERE user_id = ? ORDER BY created_at DESC")
+      .all(userId);
+    const selItems = this.db.prepare("SELECT * FROM order_items WHERE order_id = ?");
+    return rows.map((r) => this.mapOrder(r, selItems.all(r.id)));
+  }
+
+  getOrderForUser(userId, orderId) {
+    const row = this.db.prepare("SELECT * FROM orders WHERE id = ? AND user_id = ?").get(orderId, userId);
+    if (!row) return null;
+    const items = this.db.prepare("SELECT * FROM order_items WHERE order_id = ?").all(orderId);
+    return this.mapOrder(row, items);
+  }
+
+  cancelOrderForUser(userId, orderId, reason = "") {
+    return this.runInTransaction(() => {
+      const existing = this.getOrderForUser(userId, orderId);
+      if (!existing) throw new HttpError(404, "Order not found in your account.");
+      const cancellable = new Set(["Order Placed", "Payment Confirmed"]);
+      if (!cancellable.has(existing.status)) {
+        throw new HttpError(409, `Orders in "${existing.status}" status cannot be self-cancelled. Please contact support.`);
+      }
+      const now = new Date().toISOString();
+      const history = [...(existing.statusHistory || []), { status: "Cancelled", at: now, note: String(reason || "Cancelled by customer").trim().slice(0, 200) }];
+      this.db
+        .prepare("UPDATE orders SET status = 'Cancelled', status_history = ?, updated_at = ? WHERE id = ? AND user_id = ?")
+        .run(JSON.stringify(history), now, orderId, userId);
+      const inc = this.db.prepare("UPDATE products SET stock = stock + ?, updated_at = ? WHERE id = ?");
+      for (const it of existing.items) {
+        inc.run(it.qty, now, it.id);
+      }
+      return this.getOrderForUser(userId, orderId);
+    }, true);
+  }
+
+  requestReturnForUser(userId, orderId, reason = "") {
+    const cleanReason = String(reason || "").trim().slice(0, 500);
+    if (!cleanReason) throw new HttpError(400, "Please share a reason for the return request.");
+    return this.runInTransaction(() => {
+      const existing = this.getOrderForUser(userId, orderId);
+      if (!existing) throw new HttpError(404, "Order not found in your account.");
+      if (existing.status !== "Delivered") {
+        throw new HttpError(409, "Return requests can only be submitted after delivery.");
+      }
+      const now = new Date().toISOString();
+      const history = [...(existing.statusHistory || []), { status: "Return Requested", at: now, note: cleanReason }];
+      this.db
+        .prepare("UPDATE orders SET status = 'Return Requested', return_reason = ?, status_history = ?, updated_at = ? WHERE id = ? AND user_id = ?")
+        .run(cleanReason, JSON.stringify(history), now, orderId, userId);
+      return this.getOrderForUser(userId, orderId);
+    }, true);
+  }
+
   listOrdersByContact(query) {
     const clean = String(query || "").trim().toLowerCase();
     if (!clean) return [];
@@ -994,22 +1294,26 @@ class TajlinkDB {
   }
 
   updateOrder(orderId, patch = {}) {
-    const existing = this.getOrder(orderId);
-    if (!existing) throw new HttpError(404, "Order not found.");
+    const rawRow = this.db.prepare("SELECT * FROM orders WHERE id = ?").get(orderId);
+    if (!rawRow) throw new HttpError(404, "Order not found.");
+    const existing = this.mapOrder(
+      rawRow,
+      this.db.prepare("SELECT * FROM order_items WHERE order_id = ?").all(orderId)
+    );
 
-    const allowedStatuses = new Set(["Placed", "Packed", "Shipped", "Delivered", "Cancelled", "Refunded"]);
-    const allowedPayStatuses = new Set(["Pending", "Paid", "Failed", "Refunded"]);
-
-    const nextStatus = patch.status !== undefined ? String(patch.status).trim() : existing.status;
-    if (!allowedStatuses.has(nextStatus)) {
-      throw new HttpError(400, "Invalid order status. Allowed: Placed, Packed, Shipped, Delivered, Cancelled, Refunded.");
+    const requestedStatus = patch.status !== undefined ? String(patch.status).trim() : existing.status;
+    if (!ALLOWED_ORDER_STATUSES.has(requestedStatus)) {
+      throw new HttpError(400, `Invalid order status. Allowed: ${CANONICAL_ORDER_STATUSES.join(", ")}.`);
     }
+    const nextStatus = normalizeStatusDisplay(requestedStatus);
 
     let nextPayStatus = patch.paymentStatus !== undefined ? String(patch.paymentStatus).trim() : existing.paymentStatus;
     if (patch.paymentStatus === undefined && nextStatus === "Refunded") {
       nextPayStatus = "Refunded";
+    } else if (patch.paymentStatus === undefined && nextStatus === "Payment Confirmed" && existing.paymentStatus === "Pending") {
+      nextPayStatus = "Paid";
     }
-    if (!allowedPayStatuses.has(nextPayStatus)) {
+    if (!ALLOWED_PAYMENT_STATUSES.has(nextPayStatus)) {
       throw new HttpError(400, "Invalid payment status. Allowed: Pending, Paid, Failed, Refunded.");
     }
 
@@ -1019,16 +1323,28 @@ class TajlinkDB {
     const nextCourier = patch.courier !== undefined
       ? String(patch.courier).trim().slice(0, 80)
       : existing.courier;
+    const nextReturnReason = patch.returnReason !== undefined
+      ? String(patch.returnReason).trim().slice(0, 500)
+      : existing.returnReason;
 
     const now = new Date().toISOString();
+    const history = [...(existing.statusHistory || [])];
+    if (nextStatus !== existing.status || patch.note) {
+      history.push({
+        status: nextStatus,
+        at: now,
+        note: String(patch.note || `Updated by seller${nextTracking ? ` · Tracking ${nextTracking}` : ""}`).trim().slice(0, 240)
+      });
+    }
+
     this.runInTransaction(() => {
       this.db
         .prepare(
-          "UPDATE orders SET status = ?, payment_status = ?, tracking_number = ?, courier = ?, updated_at = ? WHERE id = ?"
+          "UPDATE orders SET status = ?, payment_status = ?, tracking_number = ?, courier = ?, return_reason = ?, status_history = ?, updated_at = ? WHERE id = ?"
         )
-        .run(nextStatus, nextPayStatus, nextTracking, nextCourier, now, orderId);
+        .run(nextStatus, nextPayStatus, nextTracking, nextCourier, nextReturnReason, JSON.stringify(history), now, orderId);
 
-      // Optional explicit restock when cancelling/refunding an active order
+      // Optional explicit restock when cancelling/refunding an active order (only once)
       const wasActive = !["Cancelled", "Refunded"].includes(existing.status);
       const nowClosed = ["Cancelled", "Refunded"].includes(nextStatus);
       if (patch.restock && wasActive && nowClosed) {
@@ -1040,6 +1356,542 @@ class TajlinkDB {
     }, true);
 
     return this.getOrder(orderId);
+  }
+
+  /* ---------- Customer OAuth, Sessions, Profile & Account ---------- */
+  createOAuthState({ stateHash, codeVerifier, nonce, returnTo, expiresAt }) {
+    this.db.prepare("DELETE FROM oauth_states WHERE expires_at < ?").run(Date.now());
+    this.db
+      .prepare(
+        "INSERT INTO oauth_states (state_hash, code_verifier, nonce, return_to, expires_at) VALUES (?, ?, ?, ?, ?)"
+      )
+      .run(stateHash, codeVerifier, nonce, returnTo || "/", expiresAt);
+  }
+
+  consumeOAuthState(stateHash) {
+    if (!stateHash) return null;
+    return this.runInTransaction(() => {
+      const row = this.db.prepare("SELECT * FROM oauth_states WHERE state_hash = ?").get(stateHash);
+      if (!row) return null;
+      this.db.prepare("DELETE FROM oauth_states WHERE state_hash = ?").run(stateHash);
+      if (Number(row.expires_at) < Date.now()) return null;
+      return {
+        stateHash: row.state_hash,
+        codeVerifier: row.code_verifier,
+        nonce: row.nonce,
+        returnTo: row.return_to
+      };
+    }, true);
+  }
+
+  upsertGoogleUser({ googleUid, email, fullName, profilePicture, emailVerified = true }) {
+    const cleanEmail = String(email || "").trim().toLowerCase();
+    const cleanUid = String(googleUid || "").trim();
+    if (!cleanEmail || !cleanUid || !emailVerified) {
+      throw new HttpError(400, "Verified Google account identity is required.");
+    }
+    const cleanName = String(fullName || cleanEmail.split("@")[0]).trim().slice(0, 120);
+    const cleanPic = String(profilePicture || "").trim().slice(0, 500);
+    const now = new Date().toISOString();
+
+    return this.runInTransaction(() => {
+      let existing = this.db.prepare("SELECT * FROM users WHERE google_uid = ?").get(cleanUid);
+      if (!existing) {
+        existing = this.db.prepare("SELECT * FROM users WHERE LOWER(email) = ?").get(cleanEmail);
+      }
+      if (existing) {
+        this.db
+          .prepare(`
+            UPDATE users SET
+              google_uid = ?,
+              email = ?,
+              profile_picture = ?,
+              email_verified = 1,
+              full_name = CASE WHEN TRIM(full_name) = '' THEN ? ELSE full_name END,
+              last_login_at = ?,
+              updated_at = ?
+            WHERE id = ?
+          `)
+          .run(cleanUid, cleanEmail, cleanPic || existing.profile_picture || "", cleanName, now, now, existing.id);
+        return this.mapUser(this.db.prepare("SELECT * FROM users WHERE id = ?").get(existing.id));
+      }
+
+      const id = `usr-${Date.now()}-${crypto.randomBytes(4).toString("hex")}`;
+      this.db
+        .prepare(`
+          INSERT INTO users (
+            id, google_uid, full_name, email, profile_picture, phone, date_of_birth,
+            gender, email_verified, created_at, updated_at, last_login_at
+          ) VALUES (?, ?, ?, ?, ?, '', '', '', 1, ?, ?, ?)
+        `)
+        .run(id, cleanUid, cleanName, cleanEmail, cleanPic, now, now, now);
+      return this.mapUser(this.db.prepare("SELECT * FROM users WHERE id = ?").get(id));
+    }, true);
+  }
+
+  createCustomerSession(userId, userAgent = "") {
+    this.db.prepare("DELETE FROM customer_sessions WHERE expires_at < ?").run(Date.now());
+    const token = crypto.randomBytes(32).toString("hex");
+    const tokenHash = crypto.createHash("sha256").update(token).digest("hex");
+    const now = Date.now();
+    const expiresAt = now + CUSTOMER_SESSION_TTL_MS;
+    this.db
+      .prepare("INSERT INTO customer_sessions (token_hash, user_id, created_at, expires_at, user_agent) VALUES (?, ?, ?, ?, ?)")
+      .run(tokenHash, userId, now, expiresAt, String(userAgent || "").slice(0, 240));
+    return { token, expiresAt };
+  }
+
+  getCustomerBySessionToken(token) {
+    if (!token || typeof token !== "string") return null;
+    const tokenHash = crypto.createHash("sha256").update(token).digest("hex");
+    const row = this.db
+      .prepare(`
+        SELECT u.*, cs.expires_at AS sess_expires_at
+        FROM customer_sessions cs
+        JOIN users u ON u.id = cs.user_id
+        WHERE cs.token_hash = ?
+      `)
+      .get(tokenHash);
+    if (!row) return null;
+    if (Number(row.sess_expires_at) < Date.now()) {
+      this.db.prepare("DELETE FROM customer_sessions WHERE token_hash = ?").run(tokenHash);
+      return null;
+    }
+    return this.mapUser(row);
+  }
+
+  deleteCustomerSession(token) {
+    if (!token) return;
+    const tokenHash = crypto.createHash("sha256").update(token).digest("hex");
+    this.db.prepare("DELETE FROM customer_sessions WHERE token_hash = ?").run(tokenHash);
+  }
+
+  updateCustomerProfile(userId, patch = {}) {
+    const existing = this.db.prepare("SELECT * FROM users WHERE id = ?").get(userId);
+    if (!existing) throw new HttpError(404, "Account not found.");
+    // Verified Google email and google_uid are intentionally immutable via profile form
+    const fullName = patch.fullName !== undefined ? String(patch.fullName).trim().slice(0, 120) : existing.full_name;
+    if (!fullName) throw new HttpError(400, "Full name cannot be empty.");
+    const phone = patch.phone !== undefined ? String(patch.phone).trim().slice(0, 24) : existing.phone;
+    if (phone && !/^[+\d\s()-]{7,24}$/.test(phone)) {
+      throw new HttpError(400, "Please enter a valid mobile number.");
+    }
+    const dateOfBirth = patch.dateOfBirth !== undefined ? String(patch.dateOfBirth).trim().slice(0, 20) : existing.date_of_birth;
+    if (dateOfBirth && !/^\d{4}-\d{2}-\d{2}$/.test(dateOfBirth)) {
+      throw new HttpError(400, "Date of birth must be in YYYY-MM-DD format.");
+    }
+    const allowedGenders = new Set(["", "Male", "Female", "Other", "Prefer not to say"]);
+    const gender = patch.gender !== undefined ? String(patch.gender).trim() : existing.gender;
+    if (!allowedGenders.has(gender)) {
+      throw new HttpError(400, "Invalid gender option.");
+    }
+    const now = new Date().toISOString();
+    this.db
+      .prepare("UPDATE users SET full_name = ?, phone = ?, date_of_birth = ?, gender = ?, updated_at = ? WHERE id = ?")
+      .run(fullName, phone, dateOfBirth, gender, now, userId);
+    return this.mapUser(this.db.prepare("SELECT * FROM users WHERE id = ?").get(userId));
+  }
+
+  deleteCustomerAccount(userId) {
+    return this.runInTransaction(() => {
+      const existing = this.db.prepare("SELECT id FROM users WHERE id = ?").get(userId);
+      if (!existing) throw new HttpError(404, "Account not found.");
+      // Retain anonymized financial order history while stripping PII
+      this.db
+        .prepare(`
+          UPDATE orders SET
+            user_id = NULL,
+            customer_name = 'Deleted Customer',
+            customer_phone = '',
+            customer_email = 'deleted@anonymized.local',
+            addr_line1 = '[Removed on account deletion]',
+            addr_area = '',
+            addr_notes = ''
+          WHERE user_id = ?
+        `)
+        .run(userId);
+      this.db.prepare("UPDATE reviews SET user_id = NULL WHERE user_id = ?").run(userId);
+      this.db.prepare("DELETE FROM customer_sessions WHERE user_id = ?").run(userId);
+      this.db.prepare("DELETE FROM user_addresses WHERE user_id = ?").run(userId);
+      this.db.prepare("DELETE FROM carts WHERE user_id = ?").run(userId);
+      this.db.prepare("DELETE FROM wishlists WHERE user_id = ?").run(userId);
+      this.db.prepare("DELETE FROM users WHERE id = ?").run(userId);
+      return { deleted: true };
+    }, true);
+  }
+
+  /* ---------- Customer Addresses ---------- */
+  listAddresses(userId) {
+    return this.db
+      .prepare("SELECT * FROM user_addresses WHERE user_id = ? ORDER BY is_default DESC, updated_at DESC")
+      .all(userId)
+      .map((r) => this.mapAddress(r));
+  }
+
+  validateAddressPayload(payload) {
+    const fullName = String(payload.fullName || "").trim().slice(0, 120);
+    const phone = String(payload.phone || "").trim().slice(0, 24);
+    const houseLine = String(payload.houseLine || payload.line1 || "").trim().slice(0, 220);
+    const streetArea = String(payload.streetArea || payload.area || "").trim().slice(0, 220);
+    const city = String(payload.city || "").trim().slice(0, 80);
+    const state = String(payload.state || "").trim().slice(0, 80);
+    const pincode = String(payload.pincode || "").trim();
+    const landmark = String(payload.landmark || "").trim().slice(0, 160);
+    const addressType = String(payload.addressType || payload.type || "Home").trim().slice(0, 32) || "Home";
+
+    if (!fullName || !phone || !houseLine || !city || !state || !/^\d{6}$/.test(pincode)) {
+      throw new HttpError(400, "Full name, phone, house/building line, city, state, and a 6-digit PIN code are required.");
+    }
+    return { fullName, phone, houseLine, streetArea, city, state, pincode, landmark, addressType, isDefault: Boolean(payload.isDefault) };
+  }
+
+  createAddress(userId, payload) {
+    const addr = this.validateAddressPayload(payload);
+    const now = new Date().toISOString();
+    const id = `addr-${Date.now()}-${crypto.randomBytes(3).toString("hex")}`;
+    return this.runInTransaction(() => {
+      const cnt = this.db.prepare("SELECT COUNT(*) AS cnt FROM user_addresses WHERE user_id = ?").get(userId).cnt;
+      const shouldDefault = addr.isDefault || cnt === 0;
+      if (shouldDefault) {
+        this.db.prepare("UPDATE user_addresses SET is_default = 0 WHERE user_id = ?").run(userId);
+      }
+      this.db
+        .prepare(`
+          INSERT INTO user_addresses (
+            id, user_id, full_name, phone, house_line, street_area, city, state,
+            pincode, landmark, address_type, is_default, created_at, updated_at
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        `)
+        .run(
+          id, userId, addr.fullName, addr.phone, addr.houseLine, addr.streetArea,
+          addr.city, addr.state, addr.pincode, addr.landmark, addr.addressType,
+          shouldDefault ? 1 : 0, now, now
+        );
+      return this.mapAddress(this.db.prepare("SELECT * FROM user_addresses WHERE id = ?").get(id));
+    }, true);
+  }
+
+  updateAddress(userId, addrId, payload) {
+    const addr = this.validateAddressPayload(payload);
+    const now = new Date().toISOString();
+    return this.runInTransaction(() => {
+      const existing = this.db
+        .prepare("SELECT * FROM user_addresses WHERE id = ? AND user_id = ?")
+        .get(addrId, userId);
+      if (!existing) throw new HttpError(404, "Address not found.");
+      const nextDefault = addr.isDefault ? 1 : existing.is_default;
+      if (nextDefault) {
+        this.db.prepare("UPDATE user_addresses SET is_default = 0 WHERE user_id = ? AND id != ?").run(userId, addrId);
+      }
+      this.db
+        .prepare(`
+          UPDATE user_addresses SET
+            full_name = ?, phone = ?, house_line = ?, street_area = ?, city = ?, state = ?,
+            pincode = ?, landmark = ?, address_type = ?, is_default = ?, updated_at = ?
+          WHERE id = ? AND user_id = ?
+        `)
+        .run(
+          addr.fullName, addr.phone, addr.houseLine, addr.streetArea, addr.city, addr.state,
+          addr.pincode, addr.landmark, addr.addressType, nextDefault, now, addrId, userId
+        );
+      return this.mapAddress(this.db.prepare("SELECT * FROM user_addresses WHERE id = ?").get(addrId));
+    }, true);
+  }
+
+  setDefaultAddress(userId, addrId) {
+    const now = new Date().toISOString();
+    return this.runInTransaction(() => {
+      const existing = this.db
+        .prepare("SELECT id FROM user_addresses WHERE id = ? AND user_id = ?")
+        .get(addrId, userId);
+      if (!existing) throw new HttpError(404, "Address not found.");
+      this.db.prepare("UPDATE user_addresses SET is_default = 0 WHERE user_id = ?").run(userId);
+      this.db.prepare("UPDATE user_addresses SET is_default = 1, updated_at = ? WHERE id = ? AND user_id = ?").run(now, addrId, userId);
+      return this.listAddresses(userId);
+    }, true);
+  }
+
+  deleteAddress(userId, addrId) {
+    return this.runInTransaction(() => {
+      const existing = this.db
+        .prepare("SELECT id, is_default FROM user_addresses WHERE id = ? AND user_id = ?")
+        .get(addrId, userId);
+      if (!existing) throw new HttpError(404, "Address not found.");
+      this.db.prepare("DELETE FROM user_addresses WHERE id = ? AND user_id = ?").run(addrId, userId);
+      if (existing.is_default) {
+        const nextRow = this.db
+          .prepare("SELECT id FROM user_addresses WHERE user_id = ? ORDER BY updated_at DESC LIMIT 1")
+          .get(userId);
+        if (nextRow) {
+          this.db.prepare("UPDATE user_addresses SET is_default = 1 WHERE id = ?").run(nextRow.id);
+        }
+      }
+      return this.listAddresses(userId);
+    }, true);
+  }
+
+  /* ---------- Persistent Customer Cart ---------- */
+  normalizeCartItems(rawItems) {
+    if (!Array.isArray(rawItems)) return [];
+    const merged = new Map();
+    for (const it of rawItems) {
+      const productId = String(it?.productId || it?.id || "").trim();
+      if (!productId) continue;
+      const variant = String(it?.variant || "").trim().slice(0, 80);
+      const qty = Math.floor(Number(it?.qty));
+      if (!Number.isFinite(qty) || qty < 1) continue;
+      const key = `${productId}::${variant}`;
+      const prev = merged.get(key);
+      merged.set(key, { productId, variant, qty: Math.min(999, (prev ? prev.qty : 0) + qty) });
+    }
+    return [...merged.values()];
+  }
+
+  getCartRaw(userId) {
+    const row = this.db.prepare("SELECT items FROM carts WHERE user_id = ?").get(userId);
+    return row ? this.normalizeCartItems(parseJsonSafe(row.items, [])) : [];
+  }
+
+  saveCartRaw(userId, items) {
+    const clean = this.normalizeCartItems(items);
+    const now = new Date().toISOString();
+    this.db
+      .prepare(`
+        INSERT INTO carts (id, user_id, items, updated_at)
+        VALUES (?, ?, ?, ?)
+        ON CONFLICT(user_id) DO UPDATE SET items = excluded.items, updated_at = excluded.updated_at
+      `)
+      .run(`cart-${userId}`, userId, JSON.stringify(clean), now);
+    return clean;
+  }
+
+  getHydratedCart(userId, promoCode = "") {
+    const rawItems = this.getCartRaw(userId);
+    const settings = this.getPublicSettings();
+    const selProd = this.db.prepare("SELECT * FROM products WHERE id = ?");
+    const items = [];
+    let subtotal = 0;
+    const warnings = [];
+
+    for (const entry of rawItems) {
+      const prod = this.mapProduct(selProd.get(entry.productId));
+      if (!prod) {
+        warnings.push(`A product in your cart is no longer available and was skipped.`);
+        continue;
+      }
+      if (prod.stock <= 0) {
+        warnings.push(`"${prod.name}" is currently out of stock.`);
+      }
+      const effectiveQty = prod.stock > 0 ? Math.min(Math.max(entry.qty, prod.moq || 1), prod.stock) : entry.qty;
+      const lineTotal = prod.stock > 0 ? prod.price * effectiveQty : 0;
+      subtotal += lineTotal;
+      items.push({
+        id: prod.id,
+        productId: prod.id,
+        variant: entry.variant || "",
+        qty: effectiveQty,
+        requestedQty: entry.qty,
+        price: prod.price,
+        mrp: prod.mrp,
+        name: prod.name,
+        subtitle: prod.subtitle,
+        image: prod.image,
+        unit: prod.unit,
+        moq: prod.moq,
+        stock: prod.stock,
+        inStock: prod.stock > 0,
+        lineTotal
+      });
+    }
+
+    const reqPromo = String(promoCode || "").trim().toUpperCase();
+    const validPromo = String(settings.promoCode || "TAJ10").toUpperCase();
+    const appliedPromo = reqPromo && reqPromo === validPromo ? validPromo : "";
+    const discount = appliedPromo
+      ? Math.round((subtotal * (Number(settings.promoDiscountPercent) || 10)) / 100)
+      : 0;
+    const afterDisc = Math.max(0, subtotal - discount);
+    const threshold = Number(settings.freeShippingThreshold) || 1500;
+    const shipping = subtotal > 0 ? (afterDisc >= threshold ? 0 : Number(settings.shippingFee) || 120) : 0;
+    const total = afterDisc + shipping;
+    const count = items.reduce((s, it) => s + (it.inStock ? it.qty : 0), 0);
+
+    return {
+      items,
+      summary: {
+        count,
+        subtotal,
+        discount,
+        appliedPromo,
+        shipping,
+        freeShippingThreshold: threshold,
+        freeShippingRemaining: Math.max(0, threshold - afterDisc),
+        total,
+        warnings
+      }
+    };
+  }
+
+  setCartItems(userId, items) {
+    const clean = this.normalizeCartItems(items);
+    const bounded = [];
+    const selProd = this.db.prepare("SELECT id, stock, moq FROM products WHERE id = ?");
+    for (const it of clean) {
+      const prod = selProd.get(it.productId);
+      if (!prod || prod.stock <= 0) continue;
+      const qty = Math.min(Math.max(it.qty, Math.max(1, prod.moq || 1)), prod.stock);
+      bounded.push({ productId: it.productId, variant: it.variant, qty });
+    }
+    this.saveCartRaw(userId, bounded);
+    return this.getHydratedCart(userId);
+  }
+
+  addOrUpdateCartItem(userId, { productId, id, qty = 1, variant = "", mode = "add" } = {}) {
+    const pid = String(productId || id || "").trim();
+    const prod = this.getProduct(pid);
+    if (!prod) throw new HttpError(404, "Product not found.");
+    if (prod.stock <= 0) throw new HttpError(409, `"${prod.name}" is currently out of stock.`);
+
+    const cleanVar = String(variant || "").trim().slice(0, 80);
+    const current = this.getCartRaw(userId);
+    const idx = current.findIndex((x) => x.productId === pid && x.variant === cleanVar);
+    const reqQty = Math.floor(Number(qty));
+    if (!Number.isFinite(reqQty)) throw new HttpError(400, "Invalid quantity.");
+
+    if (mode === "set") {
+      if (reqQty <= 0) {
+        if (idx >= 0) current.splice(idx, 1);
+      } else {
+        const clamped = Math.min(Math.max(reqQty, prod.moq || 1), prod.stock);
+        if (idx >= 0) current[idx].qty = clamped;
+        else current.push({ productId: pid, variant: cleanVar, qty: clamped });
+      }
+    } else {
+      const delta = Math.max(1, reqQty);
+      const nextQty = idx >= 0 ? current[idx].qty + delta : Math.max(delta, prod.moq || 1);
+      const clamped = Math.min(nextQty, prod.stock);
+      if (idx >= 0) current[idx].qty = clamped;
+      else current.push({ productId: pid, variant: cleanVar, qty: clamped });
+    }
+
+    this.saveCartRaw(userId, current);
+    return this.getHydratedCart(userId);
+  }
+
+  removeCartItem(userId, productId, variant = null) {
+    const current = this.getCartRaw(userId);
+    const next = current.filter((x) => {
+      if (x.productId !== productId) return true;
+      if (variant === null) return false;
+      return x.variant !== String(variant);
+    });
+    this.saveCartRaw(userId, next);
+    return this.getHydratedCart(userId);
+  }
+
+  clearCart(userId) {
+    this.saveCartRaw(userId, []);
+    return this.getHydratedCart(userId);
+  }
+
+  mergeGuestCart(userId, guestItems) {
+    const existing = this.getCartRaw(userId);
+    const incoming = this.normalizeCartItems(guestItems);
+    const combined = this.normalizeCartItems([...existing, ...incoming]);
+    return this.setCartItems(userId, combined);
+  }
+
+  /* ---------- Persistent Customer Wishlist ---------- */
+  getWishlistIds(userId) {
+    const row = this.db.prepare("SELECT product_ids FROM wishlists WHERE user_id = ?").get(userId);
+    const ids = row ? parseJsonSafe(row.product_ids, []) : [];
+    return Array.isArray(ids) ? [...new Set(ids.map((x) => String(x)).filter(Boolean))] : [];
+  }
+
+  saveWishlistIds(userId, ids) {
+    const clean = [...new Set((Array.isArray(ids) ? ids : []).map((x) => String(x)).filter(Boolean))];
+    const now = new Date().toISOString();
+    this.db
+      .prepare(`
+        INSERT INTO wishlists (id, user_id, product_ids, updated_at)
+        VALUES (?, ?, ?, ?)
+        ON CONFLICT(user_id) DO UPDATE SET product_ids = excluded.product_ids, updated_at = excluded.updated_at
+      `)
+      .run(`wish-${userId}`, userId, JSON.stringify(clean), now);
+    return clean;
+  }
+
+  getHydratedWishlist(userId) {
+    const ids = this.getWishlistIds(userId);
+    const products = ids.map((id) => this.getProduct(id)).filter(Boolean);
+    return { productIds: products.map((p) => p.id), products };
+  }
+
+  toggleWishlistItem(userId, productId) {
+    const pid = String(productId || "").trim();
+    if (!this.getProduct(pid)) throw new HttpError(404, "Product not found.");
+    const ids = this.getWishlistIds(userId);
+    const idx = ids.indexOf(pid);
+    let added = false;
+    if (idx >= 0) ids.splice(idx, 1);
+    else {
+      ids.unshift(pid);
+      added = true;
+    }
+    this.saveWishlistIds(userId, ids);
+    return { added, ...this.getHydratedWishlist(userId) };
+  }
+
+  mergeWishlist(userId, guestIds) {
+    const existing = this.getWishlistIds(userId);
+    const incoming = Array.isArray(guestIds) ? guestIds.map((x) => String(x)).filter((id) => this.getProduct(id)) : [];
+    this.saveWishlistIds(userId, [...incoming, ...existing]);
+    return this.getHydratedWishlist(userId);
+  }
+
+  /* ---------- Admin Customer Management ---------- */
+  listCustomersAdmin(query = "") {
+    const clean = String(query || "").trim().toLowerCase();
+    const rows = clean
+      ? this.db
+          .prepare(`
+            SELECT u.*,
+              (SELECT COUNT(*) FROM orders o WHERE o.user_id = u.id) AS order_count,
+              (SELECT COALESCE(SUM(o.total), 0) FROM orders o WHERE o.user_id = u.id AND o.status NOT IN ('Cancelled','Refunded')) AS total_spent
+            FROM users u
+            WHERE LOWER(u.full_name) LIKE ? OR LOWER(u.email) LIKE ? OR LOWER(u.phone) LIKE ?
+            ORDER BY u.last_login_at DESC
+          `)
+          .all(`%${clean}%`, `%${clean}%`, `%${clean}%`)
+      : this.db
+          .prepare(`
+            SELECT u.*,
+              (SELECT COUNT(*) FROM orders o WHERE o.user_id = u.id) AS order_count,
+              (SELECT COALESCE(SUM(o.total), 0) FROM orders o WHERE o.user_id = u.id AND o.status NOT IN ('Cancelled','Refunded')) AS total_spent
+            FROM users u
+            ORDER BY u.last_login_at DESC
+          `)
+          .all();
+
+    return rows.map((r) => ({
+      ...this.mapUser(r),
+      orderCount: Number(r.order_count || 0),
+      totalSpent: Number(r.total_spent || 0)
+    }));
+  }
+
+  getCustomerDetailAdmin(userId) {
+    const row = this.db.prepare("SELECT * FROM users WHERE id = ?").get(userId);
+    if (!row) throw new HttpError(404, "Customer not found.");
+    const addresses = this.listAddresses(userId);
+    const orders = this.listOrdersForUser(userId);
+    const wishlist = this.getWishlistIds(userId);
+    return {
+      customer: this.mapUser(row),
+      addresses,
+      orders,
+      wishlistCount: wishlist.length
+    };
   }
 
   /* ---------- Tickets (Feedback, Complaint, Quote, Contact) ---------- */
@@ -1109,8 +1961,8 @@ class TajlinkDB {
     const seen = this.getAdminSeen();
 
     const orders = seen.orders
-      ? this.db.prepare("SELECT COUNT(*) AS cnt FROM orders WHERE status = 'Placed' AND created_at > ?").get(seen.orders).cnt
-      : this.db.prepare("SELECT COUNT(*) AS cnt FROM orders WHERE status = 'Placed'").get().cnt;
+      ? this.db.prepare("SELECT COUNT(*) AS cnt FROM orders WHERE status IN ('Placed','Order Placed') AND created_at > ?").get(seen.orders).cnt
+      : this.db.prepare("SELECT COUNT(*) AS cnt FROM orders WHERE status IN ('Placed','Order Placed')").get().cnt;
 
     const products = seen.products
       ? this.db.prepare("SELECT COUNT(*) AS cnt FROM products WHERE stock <= 5 AND updated_at > ?").get(seen.products).cnt
@@ -1161,20 +2013,26 @@ class TajlinkDB {
     const storefront = this.getStorefrontSnapshot();
     const orders = this.listOrders();
     const tickets = this.listTickets();
+    const customers = this.listCustomersAdmin();
     const revenue = orders.reduce((s, o) => s + Number(o.total || 0), 0);
     return {
       ...storefront,
       orders,
       tickets,
+      customers,
       unread: this.getUnreadCounts(),
       stats: {
         products: storefront.products.length,
         categories: Math.max(0, storefront.categories.length - 1),
+        customers: customers.length,
         orders: orders.length,
-        placed: orders.filter((o) => o.status === "Placed").length,
-        packed: orders.filter((o) => o.status === "Packed").length,
+        placed: orders.filter((o) => o.status === "Order Placed" || o.status === "Placed").length,
+        paymentConfirmed: orders.filter((o) => o.status === "Payment Confirmed").length,
+        packed: orders.filter((o) => o.status === "Processing" || o.status === "Packed").length,
         shipped: orders.filter((o) => o.status === "Shipped").length,
+        outForDelivery: orders.filter((o) => o.status === "Out for Delivery").length,
         delivered: orders.filter((o) => o.status === "Delivered").length,
+        returnRequested: orders.filter((o) => o.status === "Return Requested").length,
         cancelled: orders.filter((o) => o.status === "Cancelled" || o.status === "Refunded").length,
         lowStock: storefront.products.filter((p) => Number(p.stock) <= 5).length,
         revenue,

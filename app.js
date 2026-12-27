@@ -8,14 +8,218 @@
 
   const STORE_KEY = "tajlink_traders_store_v1";
   const TOKEN_KEY = "tajlink_owner_token_v1";
+  const PENDING_ACTION_KEY = "tajlink_pending_action_v1";
+  const GUEST_CART_KEY = "tajlink_guest_cart_v1";
+  const GUEST_WISH_KEY = "tajlink_guest_wish_v1";
 
   let apiOnline = false;
   let ownerToken = "";
   let serverInfo = null;
+  let customerUser = null;
+  let googleAuthConfigured = false;
+  let customerAddresses = [];
+  let selectedCheckoutAddressId = "";
   try {
     ownerToken = sessionStorage.getItem(TOKEN_KEY) || "";
   } catch {
     ownerToken = "";
+  }
+
+  function getGuestCart() {
+    try {
+      const raw = localStorage.getItem(GUEST_CART_KEY);
+      const parsed = raw ? JSON.parse(raw) : [];
+      return Array.isArray(parsed) ? parsed : [];
+    } catch { return []; }
+  }
+  function setGuestCart(items) {
+    try { localStorage.setItem(GUEST_CART_KEY, JSON.stringify(items || [])); } catch {}
+  }
+  function getGuestWish() {
+    try {
+      const raw = localStorage.getItem(GUEST_WISH_KEY);
+      const parsed = raw ? JSON.parse(raw) : [];
+      return Array.isArray(parsed) ? parsed : [];
+    } catch { return []; }
+  }
+  function setGuestWish(ids) {
+    try { localStorage.setItem(GUEST_WISH_KEY, JSON.stringify(ids || [])); } catch {}
+  }
+  function savePendingAction(action) {
+    try { sessionStorage.setItem(PENDING_ACTION_KEY, JSON.stringify(action)); } catch {}
+  }
+  function popPendingAction() {
+    try {
+      const raw = sessionStorage.getItem(PENDING_ACTION_KEY);
+      if (!raw) return null;
+      sessionStorage.removeItem(PENDING_ACTION_KEY);
+      return JSON.parse(raw);
+    } catch { return null; }
+  }
+
+  function renderCustomerAuthUI() {
+    const signInBtn = $("#openAccountBtn");
+    const userBtn = $("#headerUserBtn");
+    const userMenu = $("#headerUserMenu");
+    const mobSignIn = $("#mobileAccountBtn");
+    const mobPageLink = $("#mobileAccountPageLink");
+    const mobLogout = $("#mobileLogoutBtn");
+
+    if (customerUser) {
+      if (signInBtn) signInBtn.hidden = true;
+      if (userBtn) userBtn.hidden = false;
+      const first = (customerUser.fullName || customerUser.email || "Account").split(" ")[0];
+      const nameEl = $("#headerUserName");
+      if (nameEl) nameEl.textContent = first;
+      const avEl = $("#headerUserAvatar");
+      if (avEl) {
+        if (customerUser.profilePicture) {
+          avEl.innerHTML = `<img src="${esc(customerUser.profilePicture)}" alt="${esc(customerUser.fullName)}" referrerpolicy="no-referrer" />`;
+        } else {
+          avEl.textContent = (first[0] || "U").toUpperCase();
+        }
+      }
+      const ddName = $("#ddUserName");
+      const ddEmail = $("#ddUserEmail");
+      if (ddName) ddName.textContent = customerUser.fullName || "Customer";
+      if (ddEmail) ddEmail.textContent = customerUser.email || "";
+      if (mobSignIn) mobSignIn.hidden = true;
+      if (mobPageLink) mobPageLink.hidden = false;
+      if (mobLogout) mobLogout.hidden = false;
+    } else {
+      if (signInBtn) signInBtn.hidden = false;
+      if (userBtn) userBtn.hidden = true;
+      if (userMenu) userMenu.hidden = true;
+      if (mobSignIn) mobSignIn.hidden = false;
+      if (mobPageLink) mobPageLink.hidden = true;
+      if (mobLogout) mobLogout.hidden = true;
+    }
+  }
+
+  function openCustomerAuthModal(heading, desc, pendingAction = null) {
+    if (pendingAction) savePendingAction(pendingAction);
+    const h = $("#authModalHeading");
+    const d = $("#authModalDesc");
+    const notice = $("#authModalNotice");
+    const btn = $("#continueWithGoogleBtn");
+    if (h) h.textContent = heading || "Sign in with Google";
+    if (d) d.textContent = desc || "Sign in with your verified Google account to save your cart, manage delivery addresses, track orders, and submit reviews.";
+    if (notice) {
+      if (apiOnline && !googleAuthConfigured) {
+        notice.hidden = false;
+        notice.innerHTML = "<strong>Google Sign-In setup pending:</strong> Add <code>GOOGLE_CLIENT_ID</code> and <code>GOOGLE_CLIENT_SECRET</code> in your Netlify environment variables to enable live Google login.";
+      } else {
+        notice.hidden = true;
+        notice.textContent = "";
+      }
+    }
+    if (btn) {
+      btn.disabled = false;
+      btn.querySelector("span").textContent = "Continue with Google";
+    }
+    openModal("customerAuthOverlay");
+  }
+
+  function requireCustomerAuth(action, opts = {}) {
+    if (customerUser) return true;
+    openCustomerAuthModal(
+      opts.heading || "Sign in to continue",
+      opts.desc || "Sign in with your Google account to continue this action. Your selection will be saved automatically.",
+      action
+    );
+    return false;
+  }
+
+  async function syncCustomerSession(mergeGuest = false) {
+    if (!apiOnline) return;
+    try {
+      const cfg = await fetch("/api/customer/auth/config", { cache: "no-store" }).then((r) => r.json());
+      googleAuthConfigured = Boolean(cfg.googleAuthConfigured);
+      if (typeof cfg.codEnabled === "boolean") state.settings.codEnabled = cfg.codEnabled;
+    } catch {}
+
+    try {
+      const me = await api(`/api/customer/me?promoCode=${encodeURIComponent(state.promoApplied || "")}`, { credentials: "same-origin" });
+      if (me.authenticated && me.user) {
+        customerUser = me.user;
+        customerAddresses = Array.isArray(me.addresses) ? me.addresses : [];
+        state.cart = (me.cart || []).map((it) => ({ id: it.id || it.productId, qty: it.qty, variant: it.variant || "" }));
+        state.wishlist = Array.isArray(me.wishlist) ? me.wishlist : [];
+
+        if (mergeGuest) {
+          const gCart = getGuestCart();
+          const gWish = getGuestWish();
+          if (gCart.length) {
+            const merged = await api("/api/customer/cart/merge", {
+              method: "POST",
+              credentials: "same-origin",
+              body: { items: gCart }
+            }).catch(() => null);
+            if (merged && Array.isArray(merged.cart)) {
+              state.cart = merged.cart.map((it) => ({ id: it.id || it.productId, qty: it.qty, variant: it.variant || "" }));
+            }
+            setGuestCart([]);
+          }
+          if (gWish.length) {
+            const mw = await api("/api/customer/wishlist/merge", {
+              method: "POST",
+              credentials: "same-origin",
+              body: { productIds: gWish }
+            }).catch(() => null);
+            if (mw && Array.isArray(mw.wishlist)) state.wishlist = mw.wishlist;
+            setGuestWish([]);
+          }
+        }
+        saveState();
+      } else {
+        customerUser = null;
+        customerAddresses = [];
+      }
+    } catch {
+      customerUser = null;
+      customerAddresses = [];
+    }
+    renderCustomerAuthUI();
+    renderBadges();
+    renderProducts();
+  }
+
+  async function resumePendingAction() {
+    if (!customerUser) return;
+    const act = popPendingAction();
+    if (!act || !act.type) return;
+    if (act.type === "add_to_cart" && act.productId) {
+      await addToCart(act.productId, act.qty || 1);
+      if (act.openCart) openCartDrawer();
+    } else if (act.type === "buy_now" && act.productId) {
+      const p = state.products.find((x) => x.id === act.productId);
+      if (p) startCheckout({ id: p.id, qty: act.qty || Math.max(1, Number(p.moq) || 1) });
+    } else if (act.type === "checkout") {
+      startCheckout(null);
+    } else if (act.type === "wishlist" && act.productId) {
+      await toggleWishlist(act.productId);
+    } else if (act.type === "review") {
+      if (act.productId) openProductDetail(act.productId);
+      else openGeneralReviewModal();
+    } else if (act.type === "open_account") {
+      window.location.href = "/account";
+    }
+  }
+
+  async function handleCustomerLogout() {
+    try {
+      await api("/api/customer/auth/logout", { method: "POST", credentials: "same-origin" });
+    } catch {}
+    customerUser = null;
+    customerAddresses = [];
+    state.cart = [];
+    state.wishlist = [];
+    state.promoApplied = "";
+    saveState();
+    renderCustomerAuthUI();
+    renderBadges();
+    renderProducts();
+    toast("You have been signed out.");
   }
 
   function setOwnerToken(tok) {
@@ -33,7 +237,7 @@
     if (ownerToken && !headers.Authorization) {
       headers.Authorization = `Bearer ${ownerToken}`;
     }
-    const fetchOpts = { ...opts, headers };
+    const fetchOpts = { credentials: "same-origin", ...opts, headers };
     if (fetchOpts.body && typeof fetchOpts.body !== "string") {
       fetchOpts.body = JSON.stringify(fetchOpts.body);
     }
@@ -256,7 +460,8 @@
       .join("");
 
     $("#currencyToggle").textContent = state.currency === "USD" ? "$ USD" : "₹ INR";
-    $("#openOwnerBtn").classList.toggle("active", isOwnerMode);
+    const ownerBtn = $("#openOwnerBtn");
+    if (ownerBtn) ownerBtn.classList.toggle("active", isOwnerMode);
     $("#ownerLiveBar").hidden = !isOwnerMode;
   }
 
@@ -759,11 +964,25 @@
       $("#pdQtyVal").textContent = qty;
     };
     $("#pdAddCartBtn").onclick = () => {
+      if (!requireCustomerAuth({ type: "add_to_cart", productId: p.id, qty, openCart: true }, {
+        heading: "Sign in to add to bag",
+        desc: `Sign in with Google to add "${p.name}" (Qty: ${qty}) to your persistent shopping bag.`
+      })) {
+        closeModal("productOverlay");
+        return;
+      }
       addToCart(p.id, qty);
       closeModal("productOverlay");
       openCartDrawer();
     };
     $("#pdBuyNowBtn").onclick = () => {
+      if (!requireCustomerAuth({ type: "buy_now", productId: p.id, qty }, {
+        heading: "Sign in to buy now",
+        desc: `Sign in with Google to proceed straight to checkout with "${p.name}".`
+      })) {
+        closeModal("productOverlay");
+        return;
+      }
       closeModal("productOverlay");
       startCheckout({ id: p.id, qty });
     };
@@ -771,10 +990,17 @@
     bindStarPicker($("#pdStarPicker"), $('input[name="rating"]', $("#pdReviewForm")));
     $("#pdReviewForm").onsubmit = async (e) => {
       e.preventDefault();
+      if (!requireCustomerAuth({ type: "review", productId: p.id }, {
+        heading: "Sign in to submit a review",
+        desc: "Reviews require a verified Google account so shoppers can trust every rating."
+      })) {
+        closeModal("productOverlay");
+        return;
+      }
       const fd = new FormData(e.target);
       const payload = {
         productId: p.id,
-        author: fd.get("author").trim(),
+        author: fd.get("author").trim() || (customerUser ? customerUser.fullName : ""),
         location: fd.get("location").trim(),
         rating: Number(fd.get("rating")) || 5,
         title: fd.get("title").trim(),
@@ -823,6 +1049,10 @@
 
   /* ---------- General Write-a-Review Modal ---------- */
   function openGeneralReviewModal() {
+    if (!requireCustomerAuth({ type: "review" }, {
+      heading: "Sign in to write a review",
+      desc: "Sign in with your verified Google account to share your feedback on Tajlink Handicraft creations."
+    })) return;
     $("#reviewModalBody").innerHTML = `
       <form id="genReviewForm" class="form-grid">
         <div class="form-group full">
@@ -898,17 +1128,72 @@
   }
 
   /* ---------- Cart & Wishlist ---------- */
-  function addToCart(productId, qty = 1) {
+  async function addToCart(productId, qty = 1) {
     const p = state.products.find((x) => x.id === productId);
     if (!p) return;
+    if (!requireCustomerAuth({ type: "add_to_cart", productId, qty }, {
+      heading: "Sign in to add to bag",
+      desc: `Sign in with Google to add "${p.name}" to your persistent shopping bag.`
+    })) return;
+
     const minQ = Math.max(1, Number(p.moq) || 1);
     const addQty = Math.max(minQ, Number(qty) || 1);
+    if (apiOnline && customerUser) {
+      try {
+        const res = await api("/api/customer/cart/items", {
+          method: "POST",
+          body: { productId, qty: Number(qty) || 1, mode: "add" }
+        });
+        state.cart = (res.cart || []).map((it) => ({ id: it.id || it.productId, qty: it.qty, variant: it.variant || "" }));
+        saveState();
+        renderBadges();
+        toast(`${p.name} added to your saved bag.`);
+        return;
+      } catch (err) {
+        toast(err.message);
+        return;
+      }
+    }
     const existing = state.cart.find((i) => i.id === productId);
     if (existing) existing.qty += Number(qty) || 1;
     else state.cart.push({ id: productId, qty: addQty });
     saveState();
     renderBadges();
     toast(`${p.name} added to your bag.`);
+  }
+
+  async function toggleWishlist(productId) {
+    if (!requireCustomerAuth({ type: "wishlist", productId }, {
+      heading: "Sign in to save to wishlist",
+      desc: "Sign in with Google to keep your favorite marble pieces synced across devices."
+    })) return;
+
+    if (apiOnline && customerUser) {
+      try {
+        const res = await api("/api/customer/wishlist/toggle", {
+          method: "POST",
+          body: { productId }
+        });
+        state.wishlist = Array.isArray(res.wishlist) ? res.wishlist : [];
+        toast(res.added ? "Saved to your wishlist." : "Removed from wishlist.");
+      } catch (err) {
+        toast(err.message);
+        return;
+      }
+    } else {
+      const idx = state.wishlist.indexOf(productId);
+      if (idx >= 0) {
+        state.wishlist.splice(idx, 1);
+        toast("Removed from wishlist.");
+      } else {
+        state.wishlist.push(productId);
+        toast("Saved to your wishlist.");
+      }
+    }
+    saveState();
+    renderBadges();
+    renderProducts();
+    if ($("#wishlistOverlay").classList.contains("open")) renderWishlist();
   }
 
   function calcTotals(items) {
@@ -1044,6 +1329,13 @@
 
   /* ---------- Full Checkout Flow with Shipping Address Submission ---------- */
   function startCheckout(singleItem) {
+    if (!requireCustomerAuth(
+      singleItem ? { type: "buy_now", productId: singleItem.id, qty: singleItem.qty } : { type: "checkout" },
+      {
+        heading: "Sign in to checkout",
+        desc: "Sign in with Google to select a saved address, place your order, and track delivery."
+      }
+    )) return;
     directBuyItem = singleItem || null;
     const items = directBuyItem ? [directBuyItem] : state.cart.slice();
     if (!items.length) {
@@ -1051,20 +1343,24 @@
       return;
     }
     checkoutStep = 1;
+    const defaultDbAddr = customerAddresses.find((a) => a.isDefault) || customerAddresses[0] || null;
+    selectedCheckoutAddressId = defaultDbAddr ? defaultDbAddr.id : "";
     const lastAddr = state.savedAddresses[0] || {};
+    const codAllowed = state.settings.codEnabled !== false;
     checkoutDraft = {
-      name: lastAddr.name || "",
-      phone: lastAddr.phone || "",
-      email: lastAddr.email || "",
-      line1: lastAddr.line1 || "",
-      area: lastAddr.area || "",
-      city: lastAddr.city || "",
-      state: lastAddr.state || "Uttar Pradesh",
-      pincode: lastAddr.pincode || "",
-      type: lastAddr.type || "Home",
+      name: defaultDbAddr?.fullName || customerUser?.fullName || lastAddr.name || "",
+      phone: defaultDbAddr?.phone || customerUser?.phone || lastAddr.phone || "",
+      email: customerUser?.email || lastAddr.email || "",
+      line1: defaultDbAddr?.houseLine || lastAddr.line1 || "",
+      area: defaultDbAddr?.streetArea || lastAddr.area || "",
+      city: defaultDbAddr?.city || lastAddr.city || "",
+      state: defaultDbAddr?.state || lastAddr.state || "Uttar Pradesh",
+      pincode: defaultDbAddr?.pincode || lastAddr.pincode || "",
+      landmark: defaultDbAddr?.landmark || "",
+      type: defaultDbAddr?.addressType || lastAddr.type || "Home",
       notes: "",
-      saveAddress: true,
-      paymentMethod: "Cash on Delivery (COD)"
+      saveAddress: !defaultDbAddr,
+      paymentMethod: codAllowed ? "Cash on Delivery (COD)" : "UPI / QR Instant"
     };
     renderCheckout();
     openModal("checkoutOverlay");
@@ -1109,16 +1405,24 @@
     `;
 
     if (checkoutStep === 1) {
-      const savedHtml = state.savedAddresses.length
-        ? `<div style="margin-bottom:1rem;">
-            <div style="font-size:12px;font-weight:600;color:var(--ink-muted);margin-bottom:0.4rem;">Saved Addresses — click to fill:</div>
-            <div style="display:flex;gap:0.5rem;flex-wrap:wrap;">
-              ${state.savedAddresses
+      const savedHtml = customerAddresses.length
+        ? `<div style="margin-bottom:1.1rem;">
+            <div style="font-size:12px;font-weight:700;color:var(--jade);margin-bottom:0.45rem;">Choose a Saved Delivery Address:</div>
+            ${customerAddresses
           .map(
-            (a, idx) => `<button type="button" class="btn btn-xs btn-outline" data-use-addr="${idx}">${esc(a.type)} · ${esc(a.city)} (${esc(a.pincode)})</button>`
+            (a) => `<label class="saved-addr-card ${selectedCheckoutAddressId === a.id ? "selected" : ""}">
+                  <input type="radio" name="savedAddrPick" value="${esc(a.id)}" ${selectedCheckoutAddressId === a.id ? "checked" : ""} style="margin-top:3px;" />
+                  <div style="font-size:12.5px;line-height:1.45;">
+                    <strong>${esc(a.fullName)}</strong> · ${esc(a.phone)}
+                    ${a.isDefault ? `<span class="badge-chip badge-brass" style="margin-left:4px;font-size:9.5px;padding:1px 6px;">Default</span>` : ""}
+                    <span class="badge-chip badge-jade" style="margin-left:4px;font-size:9.5px;padding:1px 6px;">${esc(a.addressType || "Home")}</span>
+                    <div style="color:var(--ink-soft);margin-top:2px;">${esc(a.houseLine)}${a.streetArea ? ", " + esc(a.streetArea) : ""}${a.landmark ? ", Near " + esc(a.landmark) : ""}</div>
+                    <div style="color:var(--ink-muted);">${esc(a.city)}, ${esc(a.state)} — <strong>${esc(a.pincode)}</strong></div>
+                  </div>
+                </label>`
           )
           .join("")}
-            </div>
+            <button type="button" class="btn btn-xs btn-outline" id="useNewAddrBtn" style="margin-top:0.25rem;">${selectedCheckoutAddressId ? "+ Deliver to a new address instead" : "✓ Entering a new address below"}</button>
           </div>`
         : "";
 
@@ -1183,15 +1487,47 @@
           ${orderSummaryHtml}
         </div>`;
 
-      $$("[data-use-addr]", body).forEach((btn) => {
-        btn.onclick = () => {
-          const a = state.savedAddresses[Number(btn.dataset.useAddr)];
+      $$('input[name="savedAddrPick"]', body).forEach((rad) => {
+        rad.onchange = () => {
+          const a = customerAddresses.find((x) => x.id === rad.value);
           if (a) {
-            Object.assign(checkoutDraft, a);
+            selectedCheckoutAddressId = a.id;
+            Object.assign(checkoutDraft, {
+              name: a.fullName,
+              phone: a.phone,
+              email: customerUser?.email || checkoutDraft.email,
+              line1: a.houseLine,
+              area: a.streetArea || "",
+              city: a.city,
+              state: a.state,
+              pincode: a.pincode,
+              landmark: a.landmark || "",
+              type: a.addressType || "Home"
+            });
             renderCheckout();
           }
         };
       });
+      const newAddrBtn = $("#useNewAddrBtn", body);
+      if (newAddrBtn) {
+        newAddrBtn.onclick = () => {
+          selectedCheckoutAddressId = "";
+          Object.assign(checkoutDraft, {
+            name: customerUser?.fullName || "",
+            phone: customerUser?.phone || "",
+            email: customerUser?.email || "",
+            line1: "",
+            area: "",
+            city: "",
+            state: "Uttar Pradesh",
+            pincode: "",
+            landmark: "",
+            type: "Home",
+            saveAddress: true
+          });
+          renderCheckout();
+        };
+      }
 
       $("#chkAddressForm").onsubmit = (e) => {
         e.preventDefault();
@@ -1214,10 +1550,15 @@
       };
     } else if (checkoutStep === 2) {
       const methods = [
-        { id: "Cash on Delivery (COD)", desc: "Pay in cash or UPI right when your parcel arrives safely." },
+        ...(state.settings.codEnabled !== false
+          ? [{ id: "Cash on Delivery (COD)", desc: "Pay in cash or UPI right when your parcel arrives safely." }]
+          : []),
         { id: "UPI / QR Instant", desc: "Pay via Google Pay, PhonePe, Paytm or BHIM UPI directly to Tajlink Handicraft." },
         { id: "Bank Transfer / NEFT", desc: "Ideal for wholesale & corporate bulk orders with GST invoice." }
       ];
+      if (!methods.some((m) => m.id === checkoutDraft.paymentMethod)) {
+        checkoutDraft.paymentMethod = methods[0].id;
+      }
       body.innerHTML = `${stepsHtml}
         <div class="checkout-grid">
           <div>
@@ -1313,6 +1654,8 @@
           method: "POST",
           body: {
             items: items.map((it) => ({ id: it.id, qty: it.qty })),
+            addressId: selectedCheckoutAddressId || undefined,
+            saveAddress: !selectedCheckoutAddressId && Boolean(checkoutDraft.saveAddress),
             customer: {
               name: checkoutDraft.name,
               phone: checkoutDraft.phone,
@@ -1324,6 +1667,7 @@
               city: checkoutDraft.city,
               state: checkoutDraft.state,
               pincode: checkoutDraft.pincode,
+              landmark: checkoutDraft.landmark || "",
               type: checkoutDraft.type,
               notes: checkoutDraft.notes
             },
@@ -1332,6 +1676,9 @@
           }
         });
         order = res.order;
+        if (customerUser && !selectedCheckoutAddressId && checkoutDraft.saveAddress) {
+          api("/api/customer/addresses").then((r) => { customerAddresses = r.addresses || []; }).catch(() => {});
+        }
         // Decrement local product stock snapshot to match DB immediately
         order.items.forEach((it) => {
           const p = state.products.find((x) => x.id === it.id);
@@ -1447,9 +1794,9 @@
           <div style="font-size:13.5px;margin-top:0.6rem;"><strong>Total Amount:</strong> ${formatMoney(order.total)}</div>
         </div>
         <div style="display:flex;gap:0.6rem;justify-content:center;flex-wrap:wrap;">
-          <button class="btn btn-primary" id="viewReceiptBtn">View / Print Invoice</button>
+          <a class="btn btn-primary" href="/account?tab=orders">Track in My Orders</a>
+          <button class="btn btn-outline" id="viewReceiptBtn">View / Print Invoice</button>
           <a class="btn btn-brass" href="https://wa.me/${esc(state.settings.whatsapp.replace(/\D/g, ""))}?text=${waText}" target="_blank" rel="noopener">Confirm on WhatsApp</a>
-          <button class="btn btn-outline" data-close="checkoutOverlay">Continue Shopping</button>
         </div>
       </div>
     `;
@@ -2592,19 +2939,8 @@
       const wishBtn = e.target.closest("[data-wish]");
       if (wishBtn) {
         e.stopPropagation();
-        const id = wishBtn.dataset.wish;
-        const idx = state.wishlist.indexOf(id);
-        if (idx >= 0) {
-          state.wishlist.splice(idx, 1);
-          toast("Removed from wishlist.");
-        } else {
-          state.wishlist.push(id);
-          toast("Saved to your wishlist.");
-        }
-        saveState();
-        renderBadges();
-        renderProducts();
-        if ($("#wishlistOverlay").classList.contains("open")) renderWishlist();
+        toggleWishlist(wishBtn.dataset.wish);
+        return;
       }
 
       const openProd = e.target.closest("[data-open-prod]");
@@ -2656,11 +2992,20 @@
 
       const cartInc = e.target.closest("[data-cart-inc]");
       if (cartInc) {
-        const it = state.cart.find((i) => i.id === cartInc.dataset.cartInc);
-        if (it) it.qty += 1;
-        saveState();
-        renderBadges();
-        renderCart();
+        const id = cartInc.dataset.cartInc;
+        const it = state.cart.find((i) => i.id === id);
+        if (it) {
+          if (apiOnline && customerUser) {
+            api("/api/customer/cart/items", { method: "POST", body: { productId: id, qty: it.qty + 1, mode: "set" } })
+              .then((res) => {
+                state.cart = (res.cart || []).map((x) => ({ id: x.id || x.productId, qty: x.qty, variant: x.variant || "" }));
+                saveState(); renderBadges(); renderCart();
+              })
+              .catch((err) => toast(err.message));
+          } else {
+            it.qty += 1; saveState(); renderBadges(); renderCart();
+          }
+        }
       }
       const cartDec = e.target.closest("[data-cart-dec]");
       if (cartDec) {
@@ -2669,19 +3014,35 @@
         const p = state.products.find((x) => x.id === id);
         const minQ = p ? Math.max(1, Number(p.moq) || 1) : 1;
         if (it) {
-          if (it.qty <= minQ) state.cart = state.cart.filter((i) => i.id !== id);
-          else it.qty -= 1;
+          const nextQty = it.qty <= minQ ? 0 : it.qty - 1;
+          if (apiOnline && customerUser) {
+            api("/api/customer/cart/items", { method: "POST", body: { productId: id, qty: nextQty, mode: "set" } })
+              .then((res) => {
+                state.cart = (res.cart || []).map((x) => ({ id: x.id || x.productId, qty: x.qty, variant: x.variant || "" }));
+                saveState(); renderBadges(); renderCart();
+              })
+              .catch((err) => toast(err.message));
+          } else {
+            if (nextQty <= 0) state.cart = state.cart.filter((i) => i.id !== id);
+            else it.qty = nextQty;
+            saveState(); renderBadges(); renderCart();
+          }
         }
-        saveState();
-        renderBadges();
-        renderCart();
       }
       const cartRem = e.target.closest("[data-cart-rem]");
       if (cartRem) {
-        state.cart = state.cart.filter((i) => i.id !== cartRem.dataset.cartRem);
-        saveState();
-        renderBadges();
-        renderCart();
+        const id = cartRem.dataset.cartRem;
+        if (apiOnline && customerUser) {
+          api(`/api/customer/cart/items/${encodeURIComponent(id)}`, { method: "DELETE" })
+            .then((res) => {
+              state.cart = (res.cart || []).map((x) => ({ id: x.id || x.productId, qty: x.qty, variant: x.variant || "" }));
+              saveState(); renderBadges(); renderCart();
+            })
+            .catch((err) => toast(err.message));
+        } else {
+          state.cart = state.cart.filter((i) => i.id !== id);
+          saveState(); renderBadges(); renderCart();
+        }
       }
 
       const invBtn = e.target.closest("[data-open-invoice]");
@@ -2710,40 +3071,97 @@
     $("#globalSearchInput").oninput = (e) => renderSearchResults(e.target.value);
 
     $("#openWishlistBtn").onclick = () => {
+      if (!requireCustomerAuth({ type: "open_account" }, {
+        heading: "Sign in to view wishlist",
+        desc: "Sign in with Google to view and manage your saved marble creations."
+      })) return;
       renderWishlist();
       openModal("wishlistOverlay");
     };
     $("#openCartBtn").onclick = openCartDrawer;
-    $("#openAccountBtn").onclick = openAccountDrawer;
+    $("#openAccountBtn").onclick = () => {
+      openCustomerAuthModal(
+        "Sign in with Google",
+        "Access your saved cart, delivery addresses, order history & live tracking.",
+        { type: "open_account" }
+      );
+    };
+    const headerUserBtn = $("#headerUserBtn");
+    const headerUserMenu = $("#headerUserMenu");
+    if (headerUserBtn && headerUserMenu) {
+      headerUserBtn.onclick = (e) => {
+        e.stopPropagation();
+        const open = headerUserMenu.hidden;
+        headerUserMenu.hidden = !open;
+        headerUserBtn.setAttribute("aria-expanded", String(open));
+      };
+      document.addEventListener("click", (e) => {
+        if (!e.target.closest("#headerAuthWrap")) {
+          headerUserMenu.hidden = true;
+          headerUserBtn.setAttribute("aria-expanded", "false");
+        }
+      });
+    }
+    const hdrLogout = $("#headerLogoutBtn");
+    if (hdrLogout) hdrLogout.onclick = handleCustomerLogout;
+
+    const googleBtn = $("#continueWithGoogleBtn");
+    if (googleBtn) {
+      googleBtn.onclick = () => {
+        googleBtn.disabled = true;
+        googleBtn.querySelector("span").textContent = "Redirecting to Google...";
+        const returnTo = window.location.pathname + window.location.search;
+        window.location.href = `/api/customer/auth/google/start?returnTo=${encodeURIComponent(returnTo)}`;
+      };
+    }
+
     $("#footerAccountLink").onclick = (e) => {
       e.preventDefault();
-      openAccountDrawer();
+      if (customerUser) window.location.href = "/account";
+      else openCustomerAuthModal("Sign in with Google", "Access your profile, addresses, and orders.", { type: "open_account" });
     };
     $("#mobileAccountBtn").onclick = () => {
       closeModal("mobileMenuOverlay");
-      openAccountDrawer();
+      openCustomerAuthModal("Sign in with Google", "Access your saved cart, addresses, and order history.", { type: "open_account" });
     };
+    const mobLogoutBtn = $("#mobileLogoutBtn");
+    if (mobLogoutBtn) {
+      mobLogoutBtn.onclick = () => {
+        closeModal("mobileMenuOverlay");
+        handleCustomerLogout();
+      };
+    }
     const mobWish = $("#mobileWishlistBtn");
     if (mobWish) {
       mobWish.onclick = () => {
         closeModal("mobileMenuOverlay");
+        if (!requireCustomerAuth({ type: "open_account" })) return;
         renderWishlist();
         openModal("wishlistOverlay");
       };
     }
 
     $("#openMobileMenuBtn").onclick = () => openModal("mobileMenuOverlay");
-    $("#openOwnerBtn").onclick = requestOwnerAccess;
-    $("#heroOwnerBtn").onclick = requestOwnerAccess;
-    $("#catalogEditToggle").onclick = requestOwnerAccess;
-    $("#footerOwnerLink").onclick = (e) => {
-      e.preventDefault();
-      requestOwnerAccess();
-    };
-    $("#mobileOwnerBtn").onclick = () => {
-      closeModal("mobileMenuOverlay");
-      requestOwnerAccess();
-    };
+    const openOwnerBtn = $("#openOwnerBtn");
+    if (openOwnerBtn) openOwnerBtn.onclick = requestOwnerAccess;
+    const heroOwnerBtn = $("#heroOwnerBtn");
+    if (heroOwnerBtn) heroOwnerBtn.onclick = requestOwnerAccess;
+    const catalogEditToggle = $("#catalogEditToggle");
+    if (catalogEditToggle) catalogEditToggle.onclick = requestOwnerAccess;
+    const footerOwnerLink = $("#footerOwnerLink");
+    if (footerOwnerLink) {
+      footerOwnerLink.onclick = (e) => {
+        e.preventDefault();
+        requestOwnerAccess();
+      };
+    }
+    const mobileOwnerBtn = $("#mobileOwnerBtn");
+    if (mobileOwnerBtn) {
+      mobileOwnerBtn.onclick = () => {
+        closeModal("mobileMenuOverlay");
+        requestOwnerAccess();
+      };
+    }
 
     $("#ownerPinForm").onsubmit = async (e) => {
       e.preventDefault();
@@ -2861,6 +3279,15 @@
       const validIds = new Set(state.products.map((p) => p.id));
       state.cart = state.cart.filter((i) => validIds.has(i.id));
 
+      // Handle OAuth callback query parameter
+      const params = new URLSearchParams(window.location.search);
+      const authStatus = params.get("auth");
+      if (authStatus) {
+        params.delete("auth");
+        const cleanQs = params.toString();
+        window.history.replaceState({}, "", window.location.pathname + (cleanQs ? "?" + cleanQs : "") + window.location.hash);
+      }
+
       if (ownerToken) {
         try {
           const v = await api("/api/auth/verify");
@@ -2871,7 +3298,20 @@
           setOwnerToken("");
         }
       }
+
+      await syncCustomerSession(authStatus === "success");
       fullRender();
+
+      if (authStatus === "success" && customerUser) {
+        toast(`Welcome, ${customerUser.fullName || customerUser.email}!`);
+        await resumePendingAction();
+      } else if (authStatus === "cancelled") {
+        toast("Google sign-in was cancelled. You can continue browsing.");
+      } else if (authStatus === "not_configured") {
+        toast("Google OAuth credentials are not configured yet on the server.");
+      } else if (authStatus === "error") {
+        toast("Could not complete Google sign-in. Please try again.");
+      }
     } catch {
       // Static file mode — continue using localStorage seed data seamlessly
       apiOnline = false;

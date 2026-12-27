@@ -26,8 +26,36 @@ import {
   deleteReview,
   createOrder,
   getOrder,
+  listOrdersForUser,
+  getOrderForUser,
+  cancelOrderForUser,
+  requestReturnForUser,
   listOrdersByContact,
   updateOrder,
+  createOAuthState,
+  consumeOAuthState,
+  upsertGoogleUser,
+  createCustomerSession,
+  getCustomerBySessionToken,
+  deleteCustomerSession,
+  updateCustomerProfile,
+  deleteCustomerAccount,
+  listAddresses,
+  createAddress,
+  updateAddress,
+  setDefaultAddress,
+  deleteAddress,
+  getHydratedCart,
+  setCartItems,
+  addOrUpdateCartItem,
+  removeCartItem,
+  clearCart,
+  mergeGuestCart,
+  getHydratedWishlist,
+  toggleWishlistItem,
+  mergeWishlist,
+  listCustomersAdmin,
+  getCustomerDetailAdmin,
   createTicket,
   trackTicket,
   updateTicketStatus,
@@ -39,24 +67,76 @@ import {
   exportAll,
   importAll
 } from "./lib/pg-db.mjs";
+import {
+  OAUTH_COOKIE_NAME,
+  SESSION_COOKIE_NAME,
+  SESSION_TTL_MS,
+  OAUTH_STATE_TTL_MS,
+  getGoogleConfig,
+  resolveRedirectUri,
+  isSecureRequest,
+  sanitizeReturnTo,
+  sha256Hex,
+  generateOAuthChallenge,
+  buildGoogleAuthUrl,
+  exchangeAndVerifyGoogleCode,
+  parseCookies,
+  timingSafeEqualStr,
+  buildCookie,
+  appendQueryParam
+} from "./lib/google-oauth.mjs";
 
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
 
-function json(data, status = 200, headers = {}) {
-  return new Response(JSON.stringify(data), {
-    status,
-    headers: {
-      "Content-Type": "application/json; charset=utf-8",
-      "X-Content-Type-Options": "nosniff",
-      "Cache-Control": "no-store",
-      ...headers
-    }
+function json(data, status = 200, headers = {}, setCookies = []) {
+  const h = new Headers({
+    "Content-Type": "application/json; charset=utf-8",
+    "X-Content-Type-Options": "nosniff",
+    "Cache-Control": "no-store",
+    ...headers
   });
+  for (const c of setCookies) h.append("Set-Cookie", c);
+  return new Response(JSON.stringify(data), { status, headers: h });
+}
+
+function redirect(location, setCookies = []) {
+  const h = new Headers({
+    Location: location,
+    "Cache-Control": "no-store",
+    "X-Content-Type-Options": "nosniff"
+  });
+  for (const c of setCookies) h.append("Set-Cookie", c);
+  return new Response(null, { status: 302, headers: h });
+}
+
+function getHeadersObj(req) {
+  const obj = {};
+  req.headers.forEach((v, k) => { obj[k.toLowerCase()] = v; });
+  return obj;
 }
 
 function bearer(req) {
   const h = req.headers.get("authorization") || "";
   return h.startsWith("Bearer ") ? h.slice(7).trim() : "";
+}
+
+function getCustomerToken(req) {
+  const cookies = parseCookies(req.headers.get("cookie") || "");
+  return cookies[SESSION_COOKIE_NAME] || "";
+}
+
+async function getOptionalCustomer(req) {
+  const tok = getCustomerToken(req);
+  if (!tok) return null;
+  return getCustomerBySessionToken(tok);
+}
+
+async function requireCustomer(req) {
+  const user = await getOptionalCustomer(req);
+  if (!user) {
+    throw new HttpError(401, "Please sign in with Google to continue.");
+  }
+  return user;
 }
 
 async function requireOwner(req) {
@@ -124,20 +204,286 @@ export default async (req) => {
       return json({ product: prod, reviews: await listReviews(prod.id) });
     }
 
-    // ---------- Public Reviews ----------
-    if (pathname === "/api/reviews" && method === "POST") {
-      const body = await req.json();
-      return json({ review: await createReview(body) }, 201);
+    // ---------- Customer Google OAuth 2.0 ----------
+    const headersObj = getHeadersObj(req);
+    const secureCookie = isSecureRequest(req.url, headersObj);
+
+    if (pathname === "/api/customer/auth/config" && method === "GET") {
+      const cfg = getGoogleConfig();
+      const settings = await getPublicSettings();
+      return json({
+        googleAuthConfigured: cfg.configured,
+        codEnabled: settings.codEnabled !== false
+      });
     }
 
-    // ---------- Public Orders ----------
-    if (pathname === "/api/orders" && method === "POST") {
+    if (pathname === "/api/customer/auth/google/start" && method === "GET") {
+      const returnTo = sanitizeReturnTo(url.searchParams.get("returnTo") || "/");
+      const cfg = getGoogleConfig();
+      if (!cfg.configured) {
+        return redirect(appendQueryParam(returnTo, "auth", "not_configured"));
+      }
+      const redirectUri = resolveRedirectUri(req.url, headersObj);
+      const { state, stateHash, nonce, codeVerifier, codeChallenge } = generateOAuthChallenge();
+      await createOAuthState({
+        stateHash,
+        codeVerifier,
+        nonce,
+        returnTo,
+        expiresAt: Date.now() + OAUTH_STATE_TTL_MS
+      });
+      const authUrl = buildGoogleAuthUrl({
+        clientId: cfg.clientId,
+        redirectUri,
+        state,
+        nonce,
+        codeChallenge
+      });
+      const stateCookie = buildCookie(OAUTH_COOKIE_NAME, state, {
+        maxAge: Math.floor(OAUTH_STATE_TTL_MS / 1000),
+        httpOnly: true,
+        sameSite: "Lax",
+        secure: secureCookie
+      });
+      return redirect(authUrl, [stateCookie]);
+    }
+
+    if (pathname === "/api/customer/auth/google/callback" && method === "GET") {
+      const clearOAuthCookie = buildCookie(OAUTH_COOKIE_NAME, "", {
+        maxAge: 0,
+        httpOnly: true,
+        sameSite: "Lax",
+        secure: secureCookie
+      });
+      const errParam = url.searchParams.get("error");
+      if (errParam) {
+        const statusKey = errParam === "access_denied" ? "cancelled" : "error";
+        return redirect(appendQueryParam("/", "auth", statusKey), [clearOAuthCookie]);
+      }
+
+      const code = url.searchParams.get("code") || "";
+      const state = url.searchParams.get("state") || "";
+      const cookies = parseCookies(req.headers.get("cookie") || "");
+      const cookieState = cookies[OAUTH_COOKIE_NAME] || "";
+
+      if (!code || !state || !cookieState || !timingSafeEqualStr(state, cookieState)) {
+        return redirect(appendQueryParam("/", "auth", "error"), [clearOAuthCookie]);
+      }
+
+      const stored = await consumeOAuthState(sha256Hex(state));
+      if (!stored) {
+        return redirect(appendQueryParam("/", "auth", "error"), [clearOAuthCookie]);
+      }
+
+      try {
+        const redirectUri = resolveRedirectUri(req.url, headersObj);
+        const profile = await exchangeAndVerifyGoogleCode({
+          code,
+          codeVerifier: stored.codeVerifier,
+          expectedNonce: stored.nonce,
+          redirectUri
+        });
+        const user = await upsertGoogleUser(profile);
+        const session = await createCustomerSession(user.id, req.headers.get("user-agent") || "");
+        const sessionCookie = buildCookie(SESSION_COOKIE_NAME, session.token, {
+          maxAge: Math.floor(SESSION_TTL_MS / 1000),
+          httpOnly: true,
+          sameSite: "Lax",
+          secure: secureCookie
+        });
+        return redirect(appendQueryParam(stored.returnTo, "auth", "success"), [clearOAuthCookie, sessionCookie]);
+      } catch (authErr) {
+        console.error("[Google OAuth Callback Error]", authErr);
+        return redirect(appendQueryParam(stored.returnTo, "auth", "error"), [clearOAuthCookie]);
+      }
+    }
+
+    if (pathname === "/api/customer/auth/logout" && method === "POST") {
+      const tok = getCustomerToken(req);
+      if (tok) await deleteCustomerSession(tok);
+      const clearSessionCookie = buildCookie(SESSION_COOKIE_NAME, "", {
+        maxAge: 0,
+        httpOnly: true,
+        sameSite: "Lax",
+        secure: secureCookie
+      });
+      return json({ ok: true }, 200, {}, [clearSessionCookie]);
+    }
+
+    if (pathname === "/api/customer/me" && method === "GET") {
+      const user = await getOptionalCustomer(req);
+      if (!user) {
+        return json({ authenticated: false, user: null, cart: [], cartSummary: null, wishlist: [], addresses: [], orderCount: 0 });
+      }
+      const [cartData, wishData, addresses, orders] = await Promise.all([
+        getHydratedCart(user.id, url.searchParams.get("promoCode") || ""),
+        getHydratedWishlist(user.id),
+        listAddresses(user.id),
+        listOrdersForUser(user.id)
+      ]);
+      return json({
+        authenticated: true,
+        user,
+        cart: cartData.items,
+        cartSummary: cartData.summary,
+        wishlist: wishData.productIds,
+        wishlistProducts: wishData.products,
+        addresses,
+        orderCount: orders.length
+      });
+    }
+
+    // ---------- Authenticated Customer Endpoints ----------
+    if (pathname.startsWith("/api/customer/")) {
+      const user = await requireCustomer(req);
+
+      if (pathname === "/api/customer/profile" && method === "PUT") {
+        const body = await req.json();
+        return json({ user: await updateCustomerProfile(user.id, body) });
+      }
+
+      if (pathname === "/api/customer/account" && method === "DELETE") {
+        const body = await req.json().catch(() => ({}));
+        if (String(body.confirm || "").trim() !== "DELETE") {
+          throw new HttpError(400, 'Please confirm account deletion by sending { "confirm": "DELETE" }.');
+        }
+        await deleteCustomerAccount(user.id);
+        const clearSessionCookie = buildCookie(SESSION_COOKIE_NAME, "", {
+          maxAge: 0,
+          httpOnly: true,
+          sameSite: "Lax",
+          secure: secureCookie
+        });
+        return json({ deleted: true }, 200, {}, [clearSessionCookie]);
+      }
+
+      // Cart
+      if (pathname === "/api/customer/cart") {
+        if (method === "GET") {
+          const data = await getHydratedCart(user.id, url.searchParams.get("promoCode") || "");
+          return json({ cart: data.items, cartSummary: data.summary });
+        }
+        if (method === "PUT") {
+          const body = await req.json();
+          const data = await setCartItems(user.id, body.items || []);
+          return json({ cart: data.items, cartSummary: data.summary });
+        }
+        if (method === "DELETE") {
+          const data = await clearCart(user.id);
+          return json({ cart: data.items, cartSummary: data.summary });
+        }
+      }
+
+      if (pathname === "/api/customer/cart/items" && method === "POST") {
+        const body = await req.json();
+        const data = await addOrUpdateCartItem(user.id, body);
+        return json({ cart: data.items, cartSummary: data.summary });
+      }
+
+      if (pathname === "/api/customer/cart/merge" && method === "POST") {
+        const body = await req.json();
+        const data = await mergeGuestCart(user.id, body.items || []);
+        return json({ cart: data.items, cartSummary: data.summary });
+      }
+
+      const cartItemMatch = pathname.match(/^\/api\/customer\/cart\/items\/([^/]+)$/);
+      if (cartItemMatch && method === "DELETE") {
+        const pid = decodeURIComponent(cartItemMatch[1]);
+        const variant = url.searchParams.has("variant") ? url.searchParams.get("variant") : null;
+        const data = await removeCartItem(user.id, pid, variant);
+        return json({ cart: data.items, cartSummary: data.summary });
+      }
+
+      // Wishlist
+      if (pathname === "/api/customer/wishlist" && method === "GET") {
+        const data = await getHydratedWishlist(user.id);
+        return json({ wishlist: data.productIds, wishlistProducts: data.products });
+      }
+
+      if (pathname === "/api/customer/wishlist/toggle" && method === "POST") {
+        const body = await req.json();
+        const data = await toggleWishlistItem(user.id, body.productId);
+        return json({ added: data.added, wishlist: data.productIds, wishlistProducts: data.products });
+      }
+
+      if (pathname === "/api/customer/wishlist/merge" && method === "POST") {
+        const body = await req.json();
+        const data = await mergeWishlist(user.id, body.productIds || []);
+        return json({ wishlist: data.productIds, wishlistProducts: data.products });
+      }
+
+      // Addresses
+      if (pathname === "/api/customer/addresses") {
+        if (method === "GET") return json({ addresses: await listAddresses(user.id) });
+        if (method === "POST") {
+          const address = await createAddress(user.id, await req.json());
+          return json({ address, addresses: await listAddresses(user.id) }, 201);
+        }
+      }
+
+      const addrDefMatch = pathname.match(/^\/api\/customer\/addresses\/([^/]+)\/default$/);
+      if (addrDefMatch && method === "PATCH") {
+        return json({ addresses: await setDefaultAddress(user.id, decodeURIComponent(addrDefMatch[1])) });
+      }
+
+      const addrMatch = pathname.match(/^\/api\/customer\/addresses\/([^/]+)$/);
+      if (addrMatch) {
+        const aid = decodeURIComponent(addrMatch[1]);
+        if (method === "PUT") {
+          const address = await updateAddress(user.id, aid, await req.json());
+          return json({ address, addresses: await listAddresses(user.id) });
+        }
+        if (method === "DELETE") {
+          return json({ addresses: await deleteAddress(user.id, aid) });
+        }
+      }
+
+      // Customer Orders
+      if (pathname === "/api/customer/orders" && method === "GET") {
+        return json({ orders: await listOrdersForUser(user.id) });
+      }
+
+      const custOrderCancel = pathname.match(/^\/api\/customer\/orders\/([^/]+)\/cancel$/);
+      if (custOrderCancel && method === "POST") {
+        const body = await req.json().catch(() => ({}));
+        return json({ order: await cancelOrderForUser(user.id, decodeURIComponent(custOrderCancel[1]), body.reason || "") });
+      }
+
+      const custOrderReturn = pathname.match(/^\/api\/customer\/orders\/([^/]+)\/return$/);
+      if (custOrderReturn && method === "POST") {
+        const body = await req.json().catch(() => ({}));
+        return json({ order: await requestReturnForUser(user.id, decodeURIComponent(custOrderReturn[1]), body.reason || "") });
+      }
+
+      const custOrderMatch = pathname.match(/^\/api\/customer\/orders\/([^/]+)$/);
+      if (custOrderMatch && method === "GET") {
+        const order = await getOrderForUser(user.id, decodeURIComponent(custOrderMatch[1]));
+        if (!order) throw new HttpError(404, "Order not found in your account.");
+        return json({ order });
+      }
+    }
+
+    // ---------- Authenticated Reviews ----------
+    if (pathname === "/api/reviews" && method === "POST") {
+      const user = await requireCustomer(req);
       const body = await req.json();
-      return json({ order: await createOrder(body) }, 201);
+      return json({ review: await createReview(body, user) }, 201);
+    }
+
+    // ---------- Authenticated Orders ----------
+    if (pathname === "/api/orders" && method === "POST") {
+      const user = await requireCustomer(req);
+      const body = await req.json();
+      return json({ order: await createOrder(body, user) }, 201);
     }
 
     if (pathname === "/api/orders/lookup" && method === "GET") {
-      return json({ orders: await listOrdersByContact(url.searchParams.get("contact") || "") });
+      const isOwner = await validateSession(bearer(req));
+      if (isOwner) {
+        return json({ orders: await listOrdersByContact(url.searchParams.get("contact") || "") });
+      }
+      const user = await requireCustomer(req);
+      return json({ orders: await listOrdersForUser(user.id) });
     }
 
     const orderMatch = pathname.match(/^\/api\/orders\/([^/]+)$/);
@@ -145,11 +491,10 @@ export default async (req) => {
       const order = await getOrder(decodeURIComponent(orderMatch[1]));
       if (!order) throw new HttpError(404, "Order not found.");
       const isOwner = await validateSession(bearer(req));
-      const verify = String(url.searchParams.get("verify") || "").trim().toLowerCase();
-      const emailOk = verify && order.customer.email.toLowerCase() === verify;
-      const phoneOk = verify && order.customer.phone.replace(/\D/g, "").endsWith(verify.replace(/\D/g, "")) && verify.replace(/\D/g, "").length >= 6;
-      if (!isOwner && !emailOk && !phoneOk) {
-        throw new HttpError(403, "Provide matching email or phone to view this order.");
+      const user = isOwner ? null : await getOptionalCustomer(req);
+      const ownsOrder = user && order.userId && order.userId === user.id;
+      if (!isOwner && !ownsOrder) {
+        throw new HttpError(403, "You do not have permission to view this order.");
       }
       return json({ order });
     }
@@ -276,6 +621,16 @@ export default async (req) => {
       const admTicketStatus = pathname.match(/^\/api\/admin\/tickets\/([^/]+)\/status$/);
       if (admTicketStatus && method === "PATCH") {
         return json({ ticket: await updateTicketStatus(decodeURIComponent(admTicketStatus[1]), (await req.json()).status) });
+      }
+
+      // Customers
+      if (pathname === "/api/admin/customers" && method === "GET") {
+        return json({ customers: await listCustomersAdmin(url.searchParams.get("q") || "") });
+      }
+
+      const admCustMatch = pathname.match(/^\/api\/admin\/customers\/([^/]+)$/);
+      if (admCustMatch && method === "GET") {
+        return json(await getCustomerDetailAdmin(decodeURIComponent(admCustMatch[1])));
       }
 
       // Settings & Backup
