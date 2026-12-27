@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 800" width="800" height="800">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#f2ece2"/>
+      <stop offset="100%" stop-color="#dfd6c5"/>
+    </linearGradient>
+    <linearGradient id="onyx" x1="0" y1="0" x2="1" y2="0.8">
+      <stop offset="0%" stop-color="#f8f2e4"/>
+      <stop offset="28%" stop-color="#e7d9bf"/>
+      <stop offset="52%" stop-color="#fffaf0"/>
+      <stop offset="76%" stop-color="#d2b48c"/>
+      <stop offset="100%" stop-color="#f1e6d2"/>
+    </linearGradient>
+    <filter id="sh" x="-20%" y="-20%" width="140%" height="140%">
+      <feDropShadow dx="0" dy="18" stdDeviation="16" flood-color="#1c1917" flood-opacity="0.18"/>
+    </filter>
+  </defs>
+  <rect width="800" height="800" fill="url(#bg)"/>
+  <circle cx="170" cy="210" r="140" fill="#6b8267" opacity="0.15"/>
+  <circle cx="670" cy="180" r="110" fill="#6b8267" opacity="0.12"/>
+  <rect x="0" y="592" width="800" height="208" fill="#eae2d5"/>
+  <line x1="0" y1="592" x2="800" y2="592" stroke="#cfc4b2" stroke-width="2"/>
+  <g filter="url(#sh)">
+    <!-- Standing goblet -->
+    <ellipse cx="445" cy="492" rx="60" ry="13" fill="#d9c9ac" stroke="#bfa985" stroke-width="1.5"/>
+    <rect x="431" y="408" width="28" height="82" rx="6" fill="url(#onyx)"/>
+    <path d="M372 200 L518 200 L494 378 Q445 432 396 378 Z" fill="url(#onyx)" stroke="#cab796" stroke-width="2"/>
+    <ellipse cx="445" cy="200" rx="73" ry="15" fill="#f5eddc" stroke="#cab796" stroke-width="1.5"/>
+    <!-- Resting goblet in foreground -->
+    <g transform="translate(360,545) rotate(-88)">
+      <ellipse cx="0" cy="168" rx="56" ry="12" fill="#d9c9ac" stroke="#bfa985" stroke-width="1.5"/>
+      <rect x="-13" y="88" width="26" height="80" rx="5" fill="url(#onyx)"/>
+      <path d="M-70 -110 L70 -110 L48 64 Q0 112 -48 64 Z" fill="url(#onyx)" stroke="#cab796" stroke-width="2"/>
+      <ellipse cx="0" cy="-110" rx="70" ry="14" fill="#c9b492"/>
+      <ellipse cx="0" cy="-110" rx="62" ry="10" fill="#8f7d65" opacity="0.5"/>
+    </g>
+    <!-- Amber mineral veining streaks -->
+    <path d="M398 310 Q442 292 496 332" fill="none" stroke="#b37b4b" stroke-width="5" stroke-opacity="0.4"/>
+  </g>
+  <text x="400" y="756" text-anchor="middle" font-family="Georgia,serif" font-size="16" letter-spacing="4" fill="#6d6458">NATURAL ONYX · STEMMED SHOT GLASSES</text>
+</svg>

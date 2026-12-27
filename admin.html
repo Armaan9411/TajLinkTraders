@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Seller Admin — Tajlink Traders</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='16' fill='%23163b31'/%3E%3Cpath d='M16 6l6 7c0 5-2.5 8-6 11-3.5-3-6-6-6-11l6-7z' fill='none' stroke='%23d7b774' stroke-width='2'/%3E%3C/svg%3E" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/styles.css?v=2" />
+  <link rel="stylesheet" href="/admin.css?v=2" />
+  <link rel="stylesheet" href="/effects.css?v=3" />
+</head>
+<body class="admin-body">
+
+  <!-- Password-Protected Lock Screen -->
+  <section class="admin-auth-screen" id="adminAuthScreen">
+    <div class="auth-card">
+      <div class="auth-logo" aria-hidden="true">
+        <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 2L19 9C19 14.5 16 18 12 21C8 18 5 14.5 5 9L12 2Z" />
+          <path d="M12 6V16M8.5 10.5L12 13.5L15.5 10.5" />
+        </svg>
+      </div>
+      <h1>Seller Admin Portal</h1>
+      <p class="auth-sub">Tajlink Traders · Order Management, Stock &amp; Fulfillment</p>
+
+      <form id="adminLoginForm">
+        <div class="auth-pin-wrap">
+          <input type="password" id="adminPinInput" placeholder="Enter Admin Password / PIN" autocomplete="current-password" required />
+          <button type="button" class="auth-eye" id="togglePinVis" aria-label="Show or hide password">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+          </button>
+        </div>
+        <div class="auth-error" id="adminLoginError"></div>
+        <button type="submit" class="btn btn-primary" style="width:100%;padding:13px;" id="adminLoginBtn">Unlock Seller Dashboard</button>
+      </form>
+
+      <div class="auth-note">
+        Protected by <strong>scrypt</strong> hashing &amp; SQLite session tokens.<br/>
+        Default demo password/PIN: <strong>1234</strong> (change anytime in Settings).
+      </div>
+
+      <a href="/" style="display:inline-block;margin-top:1rem;font-size:13px;color:var(--jade);font-weight:600;">← Back to Storefront</a>
+    </div>
+  </section>
+
+  <!-- Authenticated Seller Admin Dashboard -->
+  <div class="admin-shell" id="adminShell" hidden>
+    <aside class="admin-sidebar" id="adminSidebar">
+      <div class="admin-brand">
+        <div class="brand-mark">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M12 2L19 9C19 14.5 16 18 12 21C8 18 5 14.5 5 9L12 2Z"/></svg>
+        </div>
+        <div class="brand-text">
+          <span class="brand-name" id="sbBrandName">Tajlink Traders</span>
+          <span class="brand-sub">Seller Admin</span>
+        </div>
+      </div>
+
+      <nav class="admin-nav" aria-label="Admin sections">
+        <button class="admin-nav-btn active" data-view="orders">
+          <span class="nav-left">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M6 7h12l1 13H5L6 7z"/><path d="M9 7a3 3 0 0 1 6 0"/></svg>
+            Orders
+          </span>
+          <span class="nav-count alert" id="navCountOrders" hidden>0</span>
+        </button>
+
+        <button class="admin-nav-btn" data-view="products">
+          <span class="nav-left">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
+            Products &amp; Stock
+          </span>
+          <span class="nav-count warn" id="navCountLowStock" hidden>0</span>
+        </button>
+
+        <button class="admin-nav-btn" data-view="categories">
+          <span class="nav-left">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/><line x1="7" y1="7" x2="7.01" y2="7"/></svg>
+            Categories
+          </span>
+          <span class="nav-count" id="navCountCats" hidden>0</span>
+        </button>
+
+        <button class="admin-nav-btn" data-view="reviews">
+          <span class="nav-left">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M12 2l3 6 6 .9-4.5 4.4 1 6.2L12 16.7 6.5 19.5l1-6.2L3 8.9 9 8z"/></svg>
+            Reviews
+          </span>
+          <span class="nav-count" id="navCountReviews" hidden>0</span>
+        </button>
+
+        <button class="admin-nav-btn" data-view="tickets">
+          <span class="nav-left">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+            Tickets &amp; Quotes
+          </span>
+          <span class="nav-count warn" id="navCountTickets" hidden>0</span>
+        </button>
+
+        <button class="admin-nav-btn" data-view="settings">
+          <span class="nav-left">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+            Settings &amp; Password
+          </span>
+        </button>
+      </nav>
+
+      <div class="sidebar-foot">
+        <a href="/" class="btn btn-sm btn-outline-inv" style="width:100%;">↗ View Storefront</a>
+        <button class="btn btn-sm btn-brass" style="width:100%;" id="adminAddProdSidebarBtn">+ Add Product</button>
+        <button class="btn btn-sm btn-outline-inv" style="width:100%;" id="adminLogoutBtn">Sign Out</button>
+      </div>
+    </aside>
+
+    <main class="admin-main">
+      <header class="admin-topbar">
+        <div style="display:flex;align-items:center;gap:0.75rem;">
+          <button class="icon-btn admin-mob-btn" id="adminMobMenuBtn" aria-label="Toggle Menu">
+            <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+          </button>
+          <div>
+            <h2 id="adminViewTitle">Order Management</h2>
+            <div class="admin-meta-line">
+              <span class="live-dot"></span>
+              <span id="adminServerMeta">Connected to SQLite WAL backend</span>
+            </div>
+          </div>
+        </div>
+        <div style="display:flex;align-items:center;gap:0.5rem;flex-wrap:wrap;">
+          <button class="btn btn-xs btn-outline" id="adminRefreshBtn">↻ Refresh</button>
+          <button class="btn btn-xs btn-brass" id="adminTopAddProdBtn">+ Add Product</button>
+        </div>
+      </header>
+
+      <div class="admin-content" id="adminContent"></div>
+    </main>
+  </div>
+
+  <!-- Add / Edit Product Modal -->
+  <div class="overlay" id="admProdOverlay">
+    <div class="modal modal-md">
+      <div class="panel-head">
+        <h3 id="admProdTitle">Add New Product</h3>
+        <button class="icon-btn" data-close="admProdOverlay" aria-label="Close">✕</button>
+      </div>
+      <div class="panel-body" id="admProdBody"></div>
+    </div>
+  </div>
+
+  <!-- Printable Invoice Modal -->
+  <div class="overlay" id="admInvoiceOverlay">
+    <div class="modal modal-md">
+      <div class="panel-head">
+        <h3>Order Tax Invoice</h3>
+        <button class="icon-btn" data-close="admInvoiceOverlay" aria-label="Close">✕</button>
+      </div>
+      <div class="panel-body" id="admInvoiceBody"></div>
+      <div class="panel-foot" style="display:flex;justify-content:flex-end;gap:0.6rem;">
+        <button class="btn btn-sm btn-outline" data-close="admInvoiceOverlay">Close</button>
+        <button class="btn btn-sm btn-primary" onclick="window.print()">Print / Save PDF</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast-stack" id="toastStack" aria-live="polite"></div>
+
+  <script src="/admin.js?v=2"></script>
+  <script src="/effects.js?v=3"></script>
+</body>
+</html>

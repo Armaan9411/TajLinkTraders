@@ -1,0 +1,679 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Tajlink Traders — Handcrafted Agra Marble &amp; Pietra Dura Decor</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='16' fill='%23163b31'/%3E%3Cpath d='M16 6l6 7c0 5-2.5 8-6 11-3.5-3-6-6-6-11l6-7z' fill='none' stroke='%23d7b774' stroke-width='2'/%3E%3C/svg%3E" />
+  <meta name="description" content="Shop authentic handcrafted Agra white marble decor, Pietra Dura floral inlay vases, tea coasters, fruit bowls, lotus tealight holders, and stone crafts directly from Tajlink Traders." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css?v=2" />
+  <link rel="stylesheet" href="effects.css?v=3" />
+</head>
+<body>
+
+  <!-- Announcement / Heritage Topbar -->
+  <div class="topbar">
+    <div class="container topbar-inner">
+      <div class="topbar-left">
+        <span id="tbLocation">Agra, Uttar Pradesh</span>
+        <span class="topbar-dot" aria-hidden="true"></span>
+        <span id="tbGst">GST Verified</span>
+        <span class="topbar-dot" aria-hidden="true"></span>
+        <span id="tbYears">7+ Years of Craft</span>
+        <span class="topbar-dot" aria-hidden="true"></span>
+        <span>Use code <strong>TAJ10</strong> for 10% off</span>
+      </div>
+      <div class="topbar-right">
+        <a class="topbar-link" id="tbPhone" href="tel:+919837042180">Call: +91 98370 42180</a>
+        <a class="topbar-link" id="tbEmail" href="mailto:arif@tajlinktraders.in">Email Us</a>
+        <div class="topbar-socials" id="tbSocials" aria-label="Social media handles"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Owner Mode Live Banner (shown when Owner Studio editing is unlocked) -->
+  <div class="owner-live-bar" id="ownerLiveBar" hidden>
+    <div class="container owner-live-inner">
+      <div class="owner-live-status">
+        <span class="pulse-dot"></span>
+        <strong>Owner Edit Mode Active</strong>
+        <span>— You can edit prices directly on product cards or open the full Studio.</span>
+      </div>
+      <div class="owner-live-actions">
+        <a class="btn btn-sm btn-brass" href="/admin">Open /admin Portal ↗</a>
+        <button class="btn btn-sm btn-outline-inv" id="liveAddProductBtn">+ Add Product</button>
+        <button class="btn btn-sm btn-outline-inv" id="liveManageCatsBtn">Manage Categories</button>
+        <button class="btn btn-sm btn-outline-inv" id="liveOpenStudioBtn">Studio Modal</button>
+        <button class="btn btn-sm btn-outline-inv" id="liveExitOwnerBtn">Exit Owner Mode</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Main Sticky Header -->
+  <header class="site-header" id="siteHeader">
+    <div class="container header-inner">
+      <a class="brand" href="#home" aria-label="Tajlink Traders Home">
+        <div class="brand-mark" aria-hidden="true">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 2L19 9C19 14.5 16 18 12 21C8 18 5 14.5 5 9L12 2Z" />
+            <path d="M12 6V16M8.5 10.5L12 13.5L15.5 10.5" />
+          </svg>
+        </div>
+        <div class="brand-text">
+          <span class="brand-name" id="headerBrandName">Tajlink Traders</span>
+          <span class="brand-sub">Agra Marble Atelier</span>
+        </div>
+      </a>
+
+      <nav class="nav-links" aria-label="Primary Navigation">
+        <a href="#catalog">Shop</a>
+        <a href="#about">About Us</a>
+        <a href="#reviews">Reviews</a>
+        <a href="#help">Help</a>
+        <a href="#support">Feedback &amp; Support</a>
+        <a href="#support" data-hub-jump="contact">Contact</a>
+      </nav>
+
+      <div class="header-actions">
+        <button class="currency-pill" id="currencyToggle" title="Toggle INR / USD display">₹ INR</button>
+
+        <button class="icon-btn" id="openSearchBtn" aria-label="Search products" title="Search">
+          <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+        </button>
+
+        <button class="icon-btn" id="openWishlistBtn" aria-label="Wishlist" title="Saved Items">
+          <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8l1 1L12 21l7.8-7.6 1-1a5.5 5.5 0 0 0 0-7.8z"/></svg>
+          <span class="icon-badge" id="wishlistCount" hidden>0</span>
+        </button>
+
+        <button class="icon-btn" id="openAccountBtn" aria-label="My Account" title="Account, Orders & Addresses">
+          <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="12" cy="8" r="4"/><path d="M4 20c0-3.8 3.6-6.5 8-6.5s8 2.7 8 6.5"/></svg>
+        </button>
+
+        <button class="icon-btn" id="openCartBtn" aria-label="Shopping Bag" title="Shopping Bag">
+          <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M6 7h12l1 13H5L6 7z"/><path d="M9 7a3 3 0 0 1 6 0"/></svg>
+          <span class="icon-badge" id="cartCount" hidden>0</span>
+        </button>
+
+        <button class="owner-pill" id="openOwnerBtn" title="Manage products & edit prices">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
+          <span>Owner Studio</span>
+        </button>
+
+        <button class="icon-btn mobile-menu-btn" id="openMobileMenuBtn" aria-label="Menu">
+          <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main id="home">
+    <!-- Hero Section -->
+    <section class="hero">
+      <div class="container hero-grid">
+        <div>
+          <div class="eyebrow">Direct from Agra Workshops · Est. 2019</div>
+          <h1>Timeless Agra Marble &amp; <em>Pietra Dura</em> for Modern Homes</h1>
+          <p class="hero-lead">
+            Discover heirloom Table Watches, hand-inlaid Flower Bases, lotus Tea Light Holders, scalloped Fruit Bowls, and fine marble tableware crafted directly by <strong>Tajlink Traders</strong>. Buy straight from the maker with insured doorstep delivery.
+          </p>
+          <div class="hero-ctas">
+            <a href="#catalog" class="btn btn-primary">Explore Collection</a>
+            <button class="btn btn-outline" id="heroQuoteBtn">Bulk / Custom Quote</button>
+            <button class="btn btn-brass" id="heroOwnerBtn">Manage Prices</button>
+          </div>
+          <div class="hero-stats">
+            <div>
+              <div class="stat-val" id="statYears">7+ yrs</div>
+              <div class="stat-lbl">Agra Craft Heritage</div>
+            </div>
+            <div>
+              <div class="stat-val" id="statProducts">12+</div>
+              <div class="stat-lbl">Signature Creations</div>
+            </div>
+            <div>
+              <div class="stat-val" id="statRating">4.8★</div>
+              <div class="stat-lbl">Verified Buyer Score</div>
+            </div>
+            <div>
+              <div class="stat-val">100%</div>
+              <div class="stat-lbl">GST Verified Maker</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="hero-visual">
+          <div class="hero-arch">
+            <img id="heroMainImg" src="assets/images/hero-banner.jpg" alt="Handcrafted Agra marble decor collection by Tajlink Traders" />
+          </div>
+          <div class="hero-mini-badge">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l2.9 6.3L22 9.2l-5 4.8 1.2 7L12 17.7 5.8 21l1.2-7-5-4.8 7.1-.9z"/></svg>
+            <span>Agra Makrana Marble</span>
+          </div>
+          <div class="hero-float-card">
+            <div class="hero-float-icon">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="M9 12l2 2 4-4"/></svg>
+            </div>
+            <div>
+              <div class="hero-float-title">Direct Workshop Pricing</div>
+              <div class="hero-float-sub">Safe foam-cushioned delivery across India</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Trust Strip -->
+    <section class="trust-strip" aria-label="Store Promises">
+      <div class="container trust-grid">
+        <div class="trust-item">
+          <div class="trust-icon">
+            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 2l3 6 6 .9-4.5 4.4 1 6.2L12 16.7 6.5 19.5l1-6.2L3 8.9 9 8z"/></svg>
+          </div>
+          <div>
+            <strong>Authentic Stone Craft</strong>
+            <span>Genuine Makrana &amp; onyx marble</span>
+          </div>
+        </div>
+        <div class="trust-item">
+          <div class="trust-icon">
+            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="2" y="7" width="15" height="10" rx="1"/><path d="M17 10h3l2 3v4h-5z"/><circle cx="7" cy="18" r="2"/><circle cx="19" cy="18" r="2"/></svg>
+          </div>
+          <div>
+            <strong>Insured Fragile Delivery</strong>
+            <span>Free shipping over ₹1,500</span>
+          </div>
+        </div>
+        <div class="trust-item">
+          <div class="trust-icon">
+            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+          </div>
+          <div>
+            <strong>GST Verified Supplier</strong>
+            <span>Retail &amp; bulk wholesale invoices</span>
+          </div>
+        </div>
+        <div class="trust-item">
+          <div class="trust-icon">
+            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+          </div>
+          <div>
+            <strong>Direct Owner Support</strong>
+            <span>Speak with Arif for custom orders</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Product Catalog Section -->
+    <section class="section" id="catalog">
+      <div class="container">
+        <div class="section-head">
+          <div>
+            <div class="eyebrow">Curated Collection</div>
+            <h2 class="section-title">Handcrafted Products</h2>
+            <p class="section-desc">
+              Every piece is carved, inlaid, and hand-polished in Agra. Click any product for full specs, customer reviews, and direct ordering.
+            </p>
+          </div>
+          <div class="catalog-controls">
+            <select class="select-clean" id="sortSelect" aria-label="Sort products">
+              <option value="featured">Sort: Featured</option>
+              <option value="price-asc">Price: Low to High</option>
+              <option value="price-desc">Price: High to Low</option>
+              <option value="rating">Highest Rated</option>
+              <option value="name">Name: A to Z</option>
+            </select>
+            <button class="btn btn-sm btn-outline" id="catalogEditToggle">+ Edit / Add Items</button>
+          </div>
+        </div>
+
+        <div class="catalog-toolbar">
+          <div class="filter-pills" id="categoryFilters" role="tablist" aria-label="Product categories"></div>
+          <div style="font-size:13px;color:var(--ink-muted);" id="catalogCountLabel">Showing 12 creations</div>
+        </div>
+
+        <div class="products-grid" id="productsGrid"></div>
+      </div>
+    </section>
+
+    <!-- About Us & Craftsmanship Section -->
+    <section class="section section-warm" id="about">
+      <div class="container about-grid">
+        <div class="about-media">
+          <div class="about-img-frame">
+            <img id="aboutCraftImg" src="assets/images/about-craft.svg" alt="Tajlink Traders Agra Pietra Dura Heritage Emblem" />
+          </div>
+          <div class="about-stamp">
+            <div class="big" id="aboutYearsBig">7+</div>
+            <div class="small">Years in Agra</div>
+          </div>
+        </div>
+
+        <div>
+          <div class="eyebrow">About Us · Our Heritage</div>
+          <h2 class="section-title">Crafted in the Shadow of the Taj Mahal</h2>
+          <p class="section-desc" style="max-width:none;">
+            Founded and led by <strong id="aboutOwnerName">Arif</strong> in <strong>Agra, Uttar Pradesh</strong>, <strong>Tajlink Traders</strong> bridges centuries-old Mughal stonework with contemporary homes, hospitality spaces, and corporate gifting. From delicate Pietra Dura floral inlay to hand-turned table watches and translucent lotus tealight holders, every creation ships directly from our workshop with honest pricing and personal quality checks.
+          </p>
+
+          <div class="craft-steps">
+            <div class="craft-step">
+              <div class="craft-step-num">01</div>
+              <h4>Stone Selection</h4>
+              <p>Hand-picked crystalline white Makrana marble and richly banded natural onyx blocks.</p>
+            </div>
+            <div class="craft-step">
+              <div class="craft-step-num">02</div>
+              <h4>Turning &amp; Carving</h4>
+              <p>Shaped on lathes and sculpted by hand for fluted rims, jali patterns, and lotus petals.</p>
+            </div>
+            <div class="craft-step">
+              <div class="craft-step-num">03</div>
+              <h4>Pietra Dura Inlay</h4>
+              <p>Carnelian, lapis, malachite, and jasper stones finely cut and set flush into floral grooves.</p>
+            </div>
+            <div class="craft-step">
+              <div class="craft-step-num">04</div>
+              <h4>Mirror Polish &amp; Safe Pack</h4>
+              <p>Hand-buffed to a luminous sheen and double-boxed in high-density foam for safe transit.</p>
+            </div>
+          </div>
+
+          <div style="display:flex;flex-wrap:wrap;gap:0.7rem;margin-top:1.75rem;">
+            <span class="badge-chip badge-jade" id="aboutGstChip">GST Verified · 09AAACT0000A1Z5</span>
+            <span class="badge-chip badge-brass">Retail &amp; Wholesale Export</span>
+            <span class="badge-chip badge-ok">Direct Manufacturer Pricing</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Verified Reviews Wall -->
+    <section class="section section-deep" id="reviews">
+      <div class="container">
+        <div class="section-head">
+          <div>
+            <div class="eyebrow" style="color:var(--brass-light);">Customer Voices</div>
+            <h2 class="section-title">Product Reviews &amp; Ratings</h2>
+            <p class="section-desc">Real feedback from homeowners, collectors, and corporate buyers across India.</p>
+          </div>
+          <button class="btn btn-brass" id="openGeneralReviewBtn">Write a Product Review</button>
+        </div>
+
+        <div class="reviews-summary-card" id="reviewsSummaryCard"></div>
+        <div class="reviews-grid" id="reviewsWallGrid"></div>
+      </div>
+    </section>
+
+    <!-- Help Center / FAQ -->
+    <section class="section" id="help">
+      <div class="container faq-layout">
+        <div>
+          <div class="eyebrow">Help Center</div>
+          <h2 class="section-title">Questions, Shipping &amp; Care</h2>
+          <p class="section-desc">
+            Quick answers on ordering, fragile marble packaging, wholesale MOQs, editing store prices, and keeping your stone pieces luminous for decades.
+          </p>
+          <div style="margin-top:1.5rem;display:flex;flex-direction:column;gap:0.7rem;">
+            <input type="search" id="faqSearchInput" class="input-clean" placeholder="Search help topics (e.g. shipping, inlay, MOQ, price)..." />
+            <div style="display:flex;gap:0.6rem;flex-wrap:wrap;margin-top:0.35rem;">
+              <a href="#support" class="btn btn-sm btn-primary" data-hub-jump="complaint">Raise a Complaint</a>
+              <a href="#support" class="btn btn-sm btn-outline" data-hub-jump="feedback">Share Feedback</a>
+            </div>
+          </div>
+        </div>
+        <div id="faqList"></div>
+      </div>
+    </section>
+
+    <!-- Contact, Email, Social Handles, Feedback, Complaint & Custom Quote Hub -->
+    <section class="section section-warm" id="support">
+      <div class="container">
+        <div class="section-head center">
+          <div class="eyebrow">Get In Touch</div>
+          <h2 class="section-title">Contact, Feedback &amp; Complaints</h2>
+          <div class="ornament">✦</div>
+          <p class="section-desc">
+            Reach Arif directly by phone, email, WhatsApp, or social handles—or submit feedback, file an order complaint, or request a custom wholesale quote.
+          </p>
+        </div>
+
+        <div class="hub-grid">
+          <!-- Contact Info Card -->
+          <div class="contact-card">
+            <h3 id="contactCardTitle">Tajlink Traders</h3>
+            <p style="margin:0;font-size:13.5px;color:var(--ink-inv-soft);">Direct Manufacturer &amp; Supplier · Agra, Uttar Pradesh</p>
+
+            <div class="contact-list">
+              <div class="contact-row">
+                <div class="contact-ico">
+                  <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="12" cy="8" r="4"/><path d="M4 20c0-3.8 3.6-6.5 8-6.5s8 2.7 8 6.5"/></svg>
+                </div>
+                <div>
+                  <small>Contact Person</small>
+                  <span id="contactOwner">Arif (Founder &amp; Proprietor)</span>
+                </div>
+              </div>
+              <div class="contact-row">
+                <div class="contact-ico">
+                  <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1 1 .4 1.9.7 2.8a2 2 0 0 1-.5 2.1L8.1 9.9a16 16 0 0 0 6 6l1.3-1.2a2 2 0 0 1 2.1-.5c.9.3 1.8.6 2.8.7a2 2 0 0 1 1.7 2z"/></svg>
+                </div>
+                <div>
+                  <small>Phone / WhatsApp</small>
+                  <a id="contactPhoneLink" href="tel:+919837042180">+91 98370 42180</a>
+                </div>
+              </div>
+              <div class="contact-row">
+                <div class="contact-ico">
+                  <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/></svg>
+                </div>
+                <div>
+                  <small>Email Address</small>
+                  <a id="contactEmailLink" href="mailto:arif@tajlinktraders.in">arif@tajlinktraders.in</a>
+                  <div style="font-size:12px;color:rgba(250,247,242,0.7);margin-top:2px;" id="contactSupportEmail">support@tajlinktraders.in</div>
+                </div>
+              </div>
+              <div class="contact-row">
+                <div class="contact-ico">
+                  <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
+                </div>
+                <div>
+                  <small>Workshop Address</small>
+                  <span id="contactAddress">Tajganj Craft Enclave, Agra, Uttar Pradesh 282001, India</span>
+                </div>
+              </div>
+              <div class="contact-row">
+                <div class="contact-ico">
+                  <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+                </div>
+                <div>
+                  <small>Business Hours</small>
+                  <span id="contactHours">Mon – Sat · 9:30 AM – 7:30 PM IST</span>
+                </div>
+              </div>
+            </div>
+
+            <div style="display:flex;gap:0.6rem;flex-wrap:wrap;">
+              <a class="btn btn-sm btn-brass" id="contactCallBtn" href="tel:+919837042180">Call Now</a>
+              <a class="btn btn-sm btn-outline-inv" id="contactWaBtn" href="#" target="_blank" rel="noopener">WhatsApp Order</a>
+            </div>
+
+            <div style="margin-top:1.35rem;">
+              <small style="text-transform:uppercase;letter-spacing:0.12em;font-size:10.5px;color:rgba(250,247,242,0.6);">Follow Our Social Media Handles</small>
+              <div class="social-handles" id="contactSocialPills"></div>
+            </div>
+          </div>
+
+          <!-- Interactive Feedback / Complaint / Contact / Quote Hub -->
+          <div class="hub-panel">
+            <div class="tabs" role="tablist" id="supportTabs">
+              <button class="tab-btn active" data-tab="feedback">Feedback</button>
+              <button class="tab-btn" data-tab="complaint">File Complaint</button>
+              <button class="tab-btn" data-tab="quote">Custom Quote</button>
+              <button class="tab-btn" data-tab="contact">Direct Message</button>
+            </div>
+
+            <div id="supportTabBody"></div>
+
+            <div class="ticket-tracker">
+              <span style="font-size:12.5px;font-weight:600;color:var(--ink-soft);">Track a ticket:</span>
+              <input type="text" class="input-clean" id="trackTicketInput" placeholder="e.g. FBK-1042 or CMP-..." style="max-width:190px;padding:7px 10px;" />
+              <button class="btn btn-xs btn-outline" id="trackTicketBtn">Check Status</button>
+              <span id="trackTicketResult" style="font-size:12.5px;"></span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Footer -->
+  <footer class="site-footer">
+    <div class="container">
+      <div class="footer-grid">
+        <div class="footer-col">
+          <div class="brand" style="margin-bottom:0.85rem;">
+            <div class="brand-mark">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M12 2L19 9C19 14.5 16 18 12 21C8 18 5 14.5 5 9L12 2Z"/></svg>
+            </div>
+            <div class="brand-text">
+              <span class="brand-name" style="color:var(--ink-inv);" id="footerBrandName">Tajlink Traders</span>
+              <span class="brand-sub" style="color:rgba(250,247,242,0.55);">Agra Marble &amp; Pietra Dura</span>
+            </div>
+          </div>
+          <p style="font-size:13.5px;line-height:1.65;max-width:38ch;">
+            GST-verified Agra manufacturer crafting Table Watches, Pietra Dura Flower Bases, Tea Coasters, Fruit Bowls, Lotus Tea Lights, Statues, and Onyx Barware.
+          </p>
+          <div class="footer-socials" id="footerSocials"></div>
+        </div>
+
+        <div class="footer-col">
+          <h4>Shop Categories</h4>
+          <ul class="footer-links" id="footerCatLinks"></ul>
+        </div>
+
+        <div class="footer-col">
+          <h4>Help &amp; Support</h4>
+          <ul class="footer-links">
+            <li><a href="#about">About Us</a></li>
+            <li><a href="#reviews">Customer Reviews</a></li>
+            <li><a href="#help">Help &amp; FAQ</a></li>
+            <li><a href="#support" data-hub-jump="feedback">Feedback</a></li>
+            <li><a href="#support" data-hub-jump="complaint">Complaints</a></li>
+            <li><a href="#support" data-hub-jump="contact">Contact Us</a></li>
+            <li><a href="#" id="footerAccountLink">My Account &amp; Orders</a></li>
+            <li><a href="/admin">Seller Admin Portal (/admin)</a></li>
+            <li><a href="#" id="footerOwnerLink">Owner Studio (Quick Edit)</a></li>
+          </ul>
+        </div>
+
+        <div class="footer-col">
+          <h4>Reach Our Workshop</h4>
+          <ul class="footer-links">
+            <li id="footerAddress">Tajganj Craft Enclave, Agra, UP 282001</li>
+            <li><a id="footerPhone" href="tel:+919837042180">+91 98370 42180</a></li>
+            <li><a id="footerEmail" href="mailto:arif@tajlinktraders.in">arif@tajlinktraders.in</a></li>
+            <li id="footerHours">Mon – Sat · 9:30 AM – 7:30 PM IST</li>
+            <li style="color:var(--brass-light);font-weight:600;" id="footerGst">GST Verified · Agra</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="footer-bottom">
+        <span id="footerCopy">© 2026 Tajlink Traders, Agra. All rights reserved.</span>
+        <span>Handcrafted with Makrana Marble · Safe Insured Pan-India Shipping</span>
+      </div>
+    </div>
+  </footer>
+
+  <!-- Floating WhatsApp Quick Order -->
+  <div class="floating-actions">
+    <a class="fab-wa" id="fabWaLink" href="#" target="_blank" rel="noopener" title="Chat on WhatsApp with Tajlink Traders" aria-label="Chat on WhatsApp">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm0 18a8 8 0 0 1-4.1-1.1l-.3-.2-3 .8.8-2.9-.2-.3A8 8 0 1 1 12 20zm4.4-5.9c-.2-.1-1.4-.7-1.6-.8s-.4-.1-.6.1-.7.8-.8 1-.3.2-.5.1a6.5 6.5 0 0 1-3.2-2.8c-.2-.4.2-.4.7-1.2.1-.2 0-.3 0-.4s-.6-1.4-.8-1.9-.4-.4-.6-.4h-.5a1 1 0 0 0-.7.3 2.9 2.9 0 0 0-.9 2.2c0 1.3.9 2.5 1 2.7s1.8 2.8 4.4 3.9a5.8 5.8 0 0 0 2.6.6 2.2 2.2 0 0 0 1.5-1c.2-.5.2-1 .1-1.1z"/></svg>
+    </a>
+  </div>
+
+  <!-- Toast Notification Stack -->
+  <div class="toast-stack" id="toastStack" aria-live="polite"></div>
+
+  <!-- ================== OVERLAYS, DRAWERS & MODALS ================== -->
+
+  <!-- Mobile Nav Drawer -->
+  <div class="overlay drawer-mode" id="mobileMenuOverlay">
+    <div class="drawer" style="max-width:320px;">
+      <div class="panel-head">
+        <h3>Menu</h3>
+        <button class="icon-btn" data-close="mobileMenuOverlay" aria-label="Close">✕</button>
+      </div>
+      <div class="panel-body" style="display:flex;flex-direction:column;gap:0.85rem;font-size:16px;font-weight:500;">
+        <a href="#catalog" data-close-nav="mobileMenuOverlay">Shop Collection</a>
+        <a href="#about" data-close-nav="mobileMenuOverlay">About Us</a>
+        <a href="#reviews" data-close-nav="mobileMenuOverlay">Product Reviews</a>
+        <a href="#help" data-close-nav="mobileMenuOverlay">Help Center &amp; FAQ</a>
+        <a href="#support" data-hub-jump="feedback" data-close-nav="mobileMenuOverlay">Feedback</a>
+        <a href="#support" data-hub-jump="complaint" data-close-nav="mobileMenuOverlay">File a Complaint</a>
+        <a href="#support" data-hub-jump="contact" data-close-nav="mobileMenuOverlay">Contact Us</a>
+        <hr style="border:none;border-top:1px solid var(--line);width:100%;" />
+        <button class="btn btn-outline" id="mobileAccountBtn">My Account &amp; Orders</button>
+        <button class="btn btn-brass" id="mobileOwnerBtn">Owner Studio (Edit Prices)</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Search Modal -->
+  <div class="overlay" id="searchOverlay">
+    <div class="modal modal-md">
+      <div class="panel-head">
+        <h3>Search Creations</h3>
+        <button class="icon-btn" data-close="searchOverlay" aria-label="Close">✕</button>
+      </div>
+      <div class="panel-body">
+        <input type="search" id="globalSearchInput" class="input-clean" style="width:100%;font-size:15px;padding:12px 14px;" placeholder="Search table watch, vase, coaster, lotus, onyx, Taj Mahal..." />
+        <div id="searchResultsList" style="margin-top:1rem;"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Product Detail & Reviews Modal -->
+  <div class="overlay" id="productOverlay">
+    <div class="modal">
+      <div class="panel-head">
+        <h3 id="pdModalHeader">Product Details</h3>
+        <button class="icon-btn" data-close="productOverlay" aria-label="Close">✕</button>
+      </div>
+      <div class="panel-body" id="pdModalBody"></div>
+    </div>
+  </div>
+
+  <!-- General Write-a-Review Modal -->
+  <div class="overlay" id="reviewModalOverlay">
+    <div class="modal modal-sm">
+      <div class="panel-head">
+        <h3>Write a Product Review</h3>
+        <button class="icon-btn" data-close="reviewModalOverlay" aria-label="Close">✕</button>
+      </div>
+      <div class="panel-body" id="reviewModalBody"></div>
+    </div>
+  </div>
+
+  <!-- Wishlist Drawer -->
+  <div class="overlay drawer-mode" id="wishlistOverlay">
+    <div class="drawer">
+      <div class="panel-head">
+        <h3>Saved Wishlist</h3>
+        <button class="icon-btn" data-close="wishlistOverlay" aria-label="Close">✕</button>
+      </div>
+      <div class="panel-body" id="wishlistBody"></div>
+    </div>
+  </div>
+
+  <!-- Shopping Bag Drawer -->
+  <div class="overlay drawer-mode" id="cartOverlay">
+    <div class="drawer">
+      <div class="panel-head">
+        <h3>Shopping Bag</h3>
+        <button class="icon-btn" data-close="cartOverlay" aria-label="Close">✕</button>
+      </div>
+      <div class="panel-body" id="cartBody"></div>
+      <div class="panel-foot" id="cartFoot"></div>
+    </div>
+  </div>
+
+  <!-- Full Checkout Modal with Address Submission -->
+  <div class="overlay" id="checkoutOverlay">
+    <div class="modal">
+      <div class="panel-head">
+        <h3>Direct Checkout</h3>
+        <button class="icon-btn" data-close="checkoutOverlay" aria-label="Close">✕</button>
+      </div>
+      <div class="panel-body" id="checkoutBody"></div>
+    </div>
+  </div>
+
+  <!-- Customer Account Drawer -->
+  <div class="overlay drawer-mode" id="accountOverlay">
+    <div class="drawer drawer-wide">
+      <div class="panel-head">
+        <h3>My Account</h3>
+        <button class="icon-btn" data-close="accountOverlay" aria-label="Close">✕</button>
+      </div>
+      <div class="panel-body" id="accountBody"></div>
+    </div>
+  </div>
+
+  <!-- Owner PIN Prompt Modal -->
+  <div class="overlay" id="ownerPinOverlay">
+    <div class="modal modal-sm">
+      <div class="panel-head">
+        <h3>Owner Studio Access</h3>
+        <button class="icon-btn" data-close="ownerPinOverlay" aria-label="Close">✕</button>
+      </div>
+      <div class="panel-body">
+        <p style="margin-top:0;color:var(--ink-soft);font-size:14px;">
+          Enter your Owner PIN to list new products with images, edit prices inline, manage categories, view orders &amp; addresses, and reply to reviews or complaints.
+        </p>
+        <p style="font-size:12.5px;background:var(--brass-soft);padding:8px 12px;border-radius:8px;color:#725216;">
+          Secured with server-side <strong>scrypt</strong> hashing &amp; session tokens. Default demo PIN: <strong>1234</strong>.
+        </p>
+        <form id="ownerPinForm" style="display:flex;gap:0.65rem;margin-top:1rem;">
+          <input type="password" id="ownerPinInput" class="input-clean" placeholder="Enter PIN" maxlength="10" style="flex:1;" required />
+          <button type="submit" class="btn btn-primary">Unlock Studio</button>
+        </form>
+        <div id="ownerPinError" style="color:var(--carnelian);font-size:12.5px;margin-top:0.5rem;"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Full Owner Studio Admin Modal -->
+  <div class="overlay" id="ownerStudioOverlay">
+    <div class="modal modal-xl">
+      <div class="panel-head">
+        <div>
+          <h3>Owner Studio — Tajlink Traders</h3>
+          <div style="font-size:12px;color:var(--ink-muted);">Manage products, images, live pricing, orders, reviews &amp; support tickets</div>
+        </div>
+        <div style="display:flex;align-items:center;gap:0.5rem;">
+          <a class="btn btn-xs btn-outline" href="/admin">Full /admin Page ↗</a>
+          <button class="btn btn-xs btn-brass" id="studioAddProdBtn">+ Add Product</button>
+          <button class="icon-btn" data-close="ownerStudioOverlay" aria-label="Close">✕</button>
+        </div>
+      </div>
+      <div class="panel-body" id="ownerStudioBody"></div>
+    </div>
+  </div>
+
+  <!-- Add / Edit Product Modal -->
+  <div class="overlay" id="prodEditorOverlay">
+    <div class="modal modal-md">
+      <div class="panel-head">
+        <h3 id="prodEditorTitle">Add New Product</h3>
+        <button class="icon-btn" data-close="prodEditorOverlay" aria-label="Close">✕</button>
+      </div>
+      <div class="panel-body" id="prodEditorBody"></div>
+    </div>
+  </div>
+
+  <!-- Printable Invoice Modal -->
+  <div class="overlay" id="invoiceOverlay">
+    <div class="modal modal-md">
+      <div class="panel-head">
+        <h3>Order Invoice</h3>
+        <button class="icon-btn" data-close="invoiceOverlay" aria-label="Close">✕</button>
+      </div>
+      <div class="panel-body" id="invoiceBody"></div>
+      <div class="panel-foot" style="display:flex;justify-content:flex-end;gap:0.6rem;">
+        <button class="btn btn-sm btn-outline" data-close="invoiceOverlay">Close</button>
+        <button class="btn btn-sm btn-primary" onclick="window.print()">Print / Save PDF</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="data.js"></script>
+  <script src="app.js"></script>
+  <script src="effects.js?v=3"></script>
+</body>
+</html>

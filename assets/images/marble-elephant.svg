@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 800" width="800" height="800">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#f7f2ea"/>
+      <stop offset="100%" stop-color="#e5dbcb"/>
+    </linearGradient>
+    <linearGradient id="stone" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#fbf9f4"/>
+      <stop offset="60%" stop-color="#e3dcd0"/>
+      <stop offset="100%" stop-color="#c3b9aa"/>
+    </linearGradient>
+    <filter id="sh" x="-20%" y="-20%" width="140%" height="140%">
+      <feDropShadow dx="0" dy="20" stdDeviation="18" flood-color="#1c1917" flood-opacity="0.18"/>
+    </filter>
+  </defs>
+  <rect width="800" height="800" fill="url(#bg)"/>
+  <ellipse cx="400" cy="635" rx="230" ry="34" fill="#b8aa95" opacity="0.32"/>
+  <g filter="url(#sh)">
+    <!-- Plinth -->
+    <rect x="200" y="592" width="400" height="36" rx="10" fill="#dcd2c1" stroke="#c3b5a0" stroke-width="2"/>
+    <!-- Elephant body with jali pierced lattice -->
+    <path d="M235 450 C225 320 310 245 430 250 C520 254 575 315 572 410 L568 592 L500 592 L494 495 L380 495 L370 592 L302 592 L300 495 C270 520 255 565 258 598 C230 598 220 555 235 450 Z" fill="url(#stone)" stroke="#bdb3a2" stroke-width="2.5"/>
+    <!-- Head & Trunk -->
+    <path d="M250 370 C205 375 182 435 198 498 C208 538 242 548 250 518 C256 496 244 480 232 480 C224 445 238 415 268 410 Z" fill="url(#stone)" stroke="#bdb3a2" stroke-width="2"/>
+    <!-- Ear -->
+    <path d="M312 318 C275 320 264 388 286 432 C312 452 346 430 350 385 C354 345 335 316 312 318 Z" fill="#efe9de" stroke="#bdb3a2" stroke-width="2"/>
+    <!-- Tusk & Eye -->
+    <path d="M238 448 Q208 468 186 452 Q204 482 246 468 Z" fill="#fffdf7" stroke="#c8beab"/>
+    <circle cx="268" cy="368" r="6" fill="#4f4840"/>
+    <!-- Jali Lattice Carving Pattern -->
+    <g fill="#6d665e" opacity="0.58">
+      <circle cx="385" cy="320" r="8"/><circle cx="415" cy="308" r="8"/><circle cx="445" cy="308" r="8"/><circle cx="475" cy="318" r="8"/>
+      <circle cx="372" cy="350" r="8"/><circle cx="402" cy="338" r="8"/><circle cx="432" cy="338" r="8"/><circle cx="462" cy="338" r="8"/><circle cx="492" cy="348" r="8"/>
+      <circle cx="385" cy="378" r="8"/><circle cx="415" cy="368" r="8"/><circle cx="445" cy="368" r="8"/><circle cx="475" cy="378" r="8"/><circle cx="505" cy="382" r="8"/>
+      <circle cx="400" cy="406" r="8"/><circle cx="430" cy="398" r="8"/><circle cx="460" cy="398" r="8"/><circle cx="490" cy="408" r="8"/>
+      <circle cx="416" cy="432" r="7"/><circle cx="446" cy="428" r="7"/><circle cx="476" cy="432" r="7"/>
+    </g>
+    <!-- Decorative scallop saddle border -->
+    <path d="M352 440 Q380 468 410 444 Q440 470 470 444 Q500 468 530 436" fill="none" stroke="#b89146" stroke-width="3"/>
+  </g>
+  <text x="400" y="756" text-anchor="middle" font-family="Georgia,serif" font-size="16" letter-spacing="4" fill="#6d6458">AGRA JALI · CARVED MARBLE ELEPHANT</text>
+</svg>

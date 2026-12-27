@@ -1,0 +1,357 @@
+/* ==========================================================================
+   TAJLINK TRADERS — Luxury Cursor & Webpage Motion System
+   Shared across Storefront (/) and Seller Admin Portal (/admin)
+   Palette: Antique Brass (#B89146), Light Gold (#D7B774), Pietra Jade (#163B31)
+   ========================================================================== */
+
+/* ---------- Top Brass Scroll Progress Bar ---------- */
+.tl-scroll-progress {
+  position: fixed;
+  top: 0;
+  left: 0;
+  height: 3px;
+  width: 0%;
+  z-index: 9990;
+  pointer-events: none;
+  background: linear-gradient(90deg, #163b31 0%, #b89146 50%, #e6cb8c 100%);
+  box-shadow: 0 0 10px rgba(184, 145, 70, 0.55);
+  transition: width 0.08s linear;
+}
+
+/* ---------- Custom Classic Arrow Cursor (Jade & Antique Gold SVG) ---------- */
+@media (hover: hover) and (pointer: fine) {
+  body {
+    cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='26' height='26' viewBox='0 0 26 26'%3E%3Cpath d='M3 2.5L21 12.2L12.7 13.9L9.1 21.8L3 2.5Z' fill='%23163b31' stroke='%23d7b774' stroke-width='1.8' stroke-linejoin='round'/%3E%3C/svg%3E") 3 2, auto;
+  }
+
+  a,
+  button,
+  [role="tab"],
+  summary,
+  select,
+  label.pay-option,
+  label[style*="cursor:pointer"],
+  .product-media,
+  .product-title,
+  .filter-pill,
+  .s-pill,
+  .admin-nav-btn,
+  .tab-btn,
+  .wishlist-btn,
+  .icon-btn,
+  .currency-pill,
+  .owner-pill,
+  .quick-view-btn,
+  .cat-move-btn {
+    cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='28' viewBox='0 0 28 28'%3E%3Cpath d='M3 2.5L22.5 13L13.5 14.9L9.6 23.5L3 2.5Z' fill='%23d7b774' stroke='%23163b31' stroke-width='1.8' stroke-linejoin='round'/%3E%3C/svg%3E") 3 2, pointer;
+  }
+
+  input[type="text"],
+  input[type="search"],
+  input[type="email"],
+  input[type="number"],
+  input[type="password"],
+  textarea {
+    cursor: text;
+  }
+
+  button:disabled,
+  .cat-move-btn:disabled {
+    cursor: not-allowed;
+  }
+}
+
+/* Click Ripple Ring Burst */
+.tl-click-ripple {
+  position: fixed;
+  width: 12px;
+  height: 12px;
+  margin: -6px 0 0 -6px;
+  border-radius: 50%;
+  border: 2px solid rgba(184, 145, 70, 0.85);
+  pointer-events: none;
+  z-index: 9998;
+  animation: tlRippleBurst 0.55s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes tlRippleBurst {
+  0% {
+    opacity: 0.9;
+    transform: scale(0.8);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(4.5);
+  }
+}
+
+/* ---------- Ambient Card Cursor Spotlight ---------- */
+.tl-spotlight {
+  position: relative;
+  overflow: hidden;
+}
+
+.tl-spotlight::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 1;
+  opacity: 0;
+  border-radius: inherit;
+  background: radial-gradient(
+    280px circle at var(--mx, 50%) var(--my, 50%),
+    rgba(215, 183, 116, 0.16),
+    transparent 62%
+  );
+  transition: opacity 0.32s ease;
+}
+
+.tl-spotlight:hover::before {
+  opacity: 1;
+}
+
+/* Make sure card contents sit above spotlight cleanly */
+.product-card .product-body,
+.product-card .product-media,
+.order-card > *,
+.akpi > *,
+.craft-step > * {
+  position: relative;
+  z-index: 2;
+}
+
+/* ---------- Button Shimmer Sweep Micro-Interaction ---------- */
+.btn-primary,
+.btn-brass {
+  position: relative;
+  overflow: hidden;
+}
+
+.btn-primary::after,
+.btn-brass::after {
+  content: "";
+  position: absolute;
+  top: -50%;
+  left: -75%;
+  width: 48%;
+  height: 200%;
+  background: linear-gradient(
+    120deg,
+    transparent 0%,
+    rgba(255, 255, 255, 0.28) 50%,
+    transparent 100%
+  );
+  transform: skewX(-22deg);
+  pointer-events: none;
+}
+
+.btn-primary:hover::after,
+.btn-brass:hover::after {
+  animation: tlBtnSweep 0.72s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes tlBtnSweep {
+  from { left: -75%; }
+  to { left: 135%; }
+}
+
+/* ---------- Hero Entrance & Floating Ambient Motion ---------- */
+.hero-float-card {
+  animation: tlFloatSoft 5.5s ease-in-out infinite;
+}
+
+.hero-mini-badge {
+  animation: tlFloatAlt 4.8s ease-in-out infinite;
+}
+
+@keyframes tlFloatSoft {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-7px); }
+}
+
+@keyframes tlFloatAlt {
+  0%, 100% { transform: translateY(0) rotate(0deg); }
+  50% { transform: translateY(-5px) rotate(-1deg); }
+}
+
+.hero-arch {
+  animation: tlArchGlow 7s ease-in-out infinite;
+}
+
+@keyframes tlArchGlow {
+  0%, 100% { box-shadow: 0 24px 60px rgba(18, 41, 35, 0.18), 0 0 0 0 rgba(184, 145, 70, 0); }
+  50% { box-shadow: 0 28px 70px rgba(18, 41, 35, 0.24), 0 0 28px rgba(184, 145, 70, 0.18); }
+}
+
+/* Smooth staggered hero reveal on first paint */
+@keyframes tlHeroRise {
+  from {
+    opacity: 0;
+    transform: translateY(22px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.hero .eyebrow { animation: tlHeroRise 0.6s cubic-bezier(0.22, 1, 0.36, 1) 0.04s both; }
+.hero h1 { animation: tlHeroRise 0.72s cubic-bezier(0.22, 1, 0.36, 1) 0.12s both; }
+.hero .hero-lead { animation: tlHeroRise 0.72s cubic-bezier(0.22, 1, 0.36, 1) 0.22s both; }
+.hero .hero-ctas { animation: tlHeroRise 0.72s cubic-bezier(0.22, 1, 0.36, 1) 0.32s both; }
+.hero .hero-stats { animation: tlHeroRise 0.72s cubic-bezier(0.22, 1, 0.36, 1) 0.42s both; }
+.hero .hero-visual { animation: tlHeroRise 0.85s cubic-bezier(0.22, 1, 0.36, 1) 0.16s both; }
+
+/* Subtle ambient background drift on Admin Lock Screen */
+.admin-auth-screen {
+  background-size: 140% 140%;
+  animation: tlAmbientBg 14s ease-in-out infinite alternate;
+}
+
+@keyframes tlAmbientBg {
+  0% { background-position: 0% 20%; }
+  100% { background-position: 100% 80%; }
+}
+
+.auth-card {
+  animation: tlHeroRise 0.65s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* Subtle pulsing live indicator on header & admin */
+.brand-mark,
+.auth-logo {
+  transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.35s ease;
+}
+.brand:hover .brand-mark,
+.auth-card:hover .auth-logo {
+  transform: rotate(8deg) scale(1.06);
+  box-shadow: inset 0 0 0 1.5px rgba(215, 183, 116, 0.8), 0 0 18px rgba(184, 145, 70, 0.32);
+}
+
+/* Floating WhatsApp gentle pulse ring */
+.fab-wa::after {
+  content: "";
+  position: absolute;
+  inset: -4px;
+  border-radius: 50%;
+  border: 2px solid rgba(31, 138, 85, 0.45);
+  animation: tlWaPulse 2.4s ease-out infinite;
+  pointer-events: none;
+}
+
+@keyframes tlWaPulse {
+  0% { transform: scale(0.95); opacity: 0.75; }
+  100% { transform: scale(1.38); opacity: 0; }
+}
+
+/* ---------- Scroll-Reveal Animations (Replays Up & Down) ---------- */
+.tl-reveal {
+  opacity: 0;
+  transform: translateY(24px);
+  transition:
+    opacity 0.56s cubic-bezier(0.22, 1, 0.36, 1) var(--tl-delay, 0ms),
+    transform 0.56s cubic-bezier(0.22, 1, 0.36, 1) var(--tl-delay, 0ms);
+  will-change: opacity, transform;
+}
+
+.tl-reveal.tl-from-top {
+  transform: translateY(-22px);
+}
+
+.tl-reveal.tl-visible {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+/* Reset instantly when off-screen so re-entering animates cleanly */
+.tl-reveal.tl-resetting {
+  transition-duration: 0.22s;
+  transition-delay: 0ms;
+}
+
+/* Admin view content soft fade/slide whenever switching tabs */
+.tl-view-enter {
+  animation: tlViewFade 0.38s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes tlViewFade {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* Active admin nav button gentle slide */
+.admin-nav-btn {
+  transition: all 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.admin-nav-btn:hover {
+  transform: translateX(4px);
+}
+
+/* Smooth FAQ reveal polish */
+.faq-item[open] .faq-answer {
+  animation: tlViewFade 0.28s ease both;
+}
+
+/* KPI card subtle lift on hover */
+.akpi,
+.kpi-card,
+.trust-item,
+.craft-step {
+  transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.28s ease, border-color 0.28s ease;
+}
+
+.akpi:hover,
+.kpi-card:hover,
+.craft-step:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 12px 26px rgba(28, 25, 23, 0.08);
+  border-color: rgba(184, 145, 70, 0.5);
+}
+
+/* ---------- Touch Devices & Reduced Motion Safety ---------- */
+@media (hover: none), (pointer: coarse) {
+  .tl-click-ripple {
+    display: none !important;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tl-reveal {
+    opacity: 1 !important;
+    transform: none !important;
+    transition: none !important;
+  }
+  .hero .eyebrow,
+  .hero h1,
+  .hero .hero-lead,
+  .hero .hero-ctas,
+  .hero .hero-stats,
+  .hero .hero-visual,
+  .hero-float-card,
+  .hero-mini-badge,
+  .hero-arch,
+  .admin-auth-screen,
+  .auth-card,
+  .fab-wa::after,
+  .tl-view-enter {
+    animation: none !important;
+  }
+  .tl-click-ripple {
+    display: none !important;
+  }
+}
+
+/* ---------- Hide effects during print ---------- */
+@media print {
+  .tl-click-ripple,
+  .tl-scroll-progress {
+    display: none !important;
+  }
+}

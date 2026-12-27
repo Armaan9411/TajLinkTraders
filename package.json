@@ -1,0 +1,20 @@
+{
+  "name": "tajlink-traders",
+  "version": "1.0.0",
+  "description": "Tajlink Traders — Handcrafted Agra Marble & Pietra Dura E-Commerce Platform with zero-dependency Node.js + SQLite WAL backend",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js",
+    "test": "node test-api.js"
+  },
+  "engines": {
+    "node": ">=22.5.0"
+  },
+  "license": "PRIVATE",
+  "dependencies": {
+    "@netlify/blobs": "^11.1.15",
+    "@netlify/database": "^2.0.6",
+    "@netlify/functions": "^7.1.1"
+  }
+}
