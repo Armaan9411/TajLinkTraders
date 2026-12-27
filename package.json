@@ -1,7 +1,7 @@
 {
   "name": "tajlink-traders",
   "version": "1.0.0",
-  "description": "Tajlink Traders — Handcrafted Agra Marble & Pietra Dura E-Commerce Platform with zero-dependency Node.js + SQLite WAL backend",
+  "description": "Tajlink Handicraft — Handcrafted Agra Marble & Pietra Dura E-Commerce Platform with zero-dependency Node.js + SQLite WAL backend",
   "main": "server.js",
   "scripts": {
     "start": "node server.js",

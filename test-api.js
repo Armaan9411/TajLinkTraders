@@ -1,5 +1,5 @@
 /* ==========================================================================
-   TAJLINK TRADERS — Automated Backend API, Security & Concurrency Test Suite
+   TAJLINK HANDICRAFT — Automated Backend API, Security & Concurrency Test Suite
    Uses isolated temp SQLite DB + ephemeral port (leaves production DB clean)
    ========================================================================== */
 

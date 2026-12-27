@@ -1,10 +1,10 @@
 /* ==========================================================================
-   TAJLINK TRADERS — Seed Data & Store Configuration
+   TAJLINK HANDICRAFT — Seed Data & Store Configuration
    Handcrafted Agra Marble & Pietra Dura Decor · Est. 2019 (7+ Years)
    ========================================================================== */
 
 window.TAJLINK_DEFAULT_SETTINGS = {
-  businessName: "Tajlink Traders",
+  businessName: "Tajlink Handicraft",
   tagline: "Handcrafted Agra Marble & Pietra Dura",
   ownerName: "Arif",
   phone: "+91 98370 42180",
@@ -27,7 +27,7 @@ window.TAJLINK_DEFAULT_SETTINGS = {
     instagram: "https://instagram.com/tajlinktraders",
     instagramHandle: "@tajlinktraders",
     facebook: "https://facebook.com/tajlinktraders",
-    facebookHandle: "Tajlink Traders Agra",
+    facebookHandle: "Tajlink Handicraft Agra",
     linkedin: "https://linkedin.com/company/tajlink-traders",
     linkedinHandle: "tajlink-traders",
     twitter: "https://x.com/tajlinktraders",
@@ -63,7 +63,7 @@ window.TAJLINK_DEFAULT_PRODUCTS = [
     featured: true,
     image: "assets/images/table-watch.jpg",
     description:
-      "A signature Tajlink Traders creation from Agra. Turned from fine marble into a graceful column pedestal topped with an antique brass bezel and Roman numeral dial, hand-painted in crimson, emerald, and gold Mughal floral motifs with delicate jewel accents.",
+      "A signature Tajlink Handicraft creation from Agra. Turned from fine marble into a graceful column pedestal topped with an antique brass bezel and Roman numeral dial, hand-painted in crimson, emerald, and gold Mughal floral motifs with delicate jewel accents.",
     specs: {
       Material: "Solid Marble & Brass Bezel",
       Craft: "Hand-Painted Mughal Meenakari",
@@ -359,7 +359,7 @@ window.TAJLINK_DEFAULT_REVIEWS = [
     rating: 5,
     title: "Ordered 25 pieces for corporate Diwali gifting",
     comment:
-      "The hand-painted Table Watch is a conversation starter on every desk. Colors are vibrant and the antique brass dial keeps accurate time. Timely dispatch from Tajlink Traders.",
+      "The hand-painted Table Watch is a conversation starter on every desk. Colors are vibrant and the antique brass dial keeps accurate time. Timely dispatch from Tajlink Handicraft.",
     date: "2026-10-29",
     verified: true,
     reply: ""
@@ -470,7 +470,7 @@ window.TAJLINK_DEFAULT_TICKETS = [
 
 window.TAJLINK_FAQS = [
   {
-    q: "How does Tajlink Traders safely ship fragile marble products across India?",
+    q: "How does Tajlink Handicraft safely ship fragile marble products across India?",
     a: "Every marble piece is wrapped in multi-layer bubble wrap, placed inside custom high-density thermocol cushioning, and double-boxed in corrugated export-grade cartons. In the rare event of transit damage, share an unboxing video within 48 hours and we arrange a free replacement."
   },
   {
@@ -479,7 +479,7 @@ window.TAJLINK_FAQS = [
   },
   {
     q: "Can I order bulk or wholesale quantities (like Marble God Statues or corporate gifts)?",
-    a: "Yes! Tajlink Traders is a GST-verified Agra manufacturer serving both individual shoppers and wholesale buyers. Use the 'Request Custom Quote' tab in our Support Hub or contact Arif directly for bulk tier pricing, custom sizing, and gift box branding."
+    a: "Yes! Tajlink Handicraft is a GST-verified Agra manufacturer serving both individual shoppers and wholesale buyers. Use the 'Request Custom Quote' tab in our Support Hub or contact Arif directly for bulk tier pricing, custom sizing, and gift box branding."
   },
   {
     q: "How do I edit product prices or list new products as the store owner?",

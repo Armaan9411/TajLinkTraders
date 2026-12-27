@@ -1,5 +1,5 @@
 /* ==========================================================================
-   TAJLINK TRADERS — Shared Cursor & Webpage Animation Engine
+   TAJLINK HANDICRAFT — Shared Cursor & Webpage Animation Engine
    Works cleanly on both Storefront (/) and Seller Admin Portal (/admin)
    ========================================================================== */
 

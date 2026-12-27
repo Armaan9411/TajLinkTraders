@@ -1,4 +1,4 @@
--- Tajlink Traders — Netlify Database (Postgres) Initial Schema
+-- Tajlink Handicraft — Netlify Database (Postgres) Initial Schema
 -- Auto-applied on deploy by Netlify Database
 
 CREATE TABLE IF NOT EXISTS settings (

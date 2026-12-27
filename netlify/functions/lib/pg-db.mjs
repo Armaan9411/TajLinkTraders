@@ -1,5 +1,5 @@
 /* ==========================================================================
-   TAJLINK TRADERS — Netlify Database (Postgres) Data Layer
+   TAJLINK HANDICRAFT — Netlify Database (Postgres) Data Layer
    Uses @netlify/database with atomic transactions via db.pool.connect()
    ========================================================================== */
 
@@ -50,7 +50,7 @@ function slugifyCategoryId(label, existingIds) {
 }
 
 const DEFAULT_SETTINGS = {
-  businessName: "Tajlink Traders",
+  businessName: "Tajlink Handicraft",
   tagline: "Handcrafted Agra Marble & Pietra Dura",
   ownerName: "Arif",
   phone: "+91 98370 42180",
@@ -72,7 +72,7 @@ const DEFAULT_SETTINGS = {
     instagram: "https://instagram.com/tajlinktraders",
     instagramHandle: "@tajlinktraders",
     facebook: "https://facebook.com/tajlinktraders",
-    facebookHandle: "Tajlink Traders Agra",
+    facebookHandle: "Tajlink Handicraft Agra",
     linkedin: "https://linkedin.com/company/tajlink-traders",
     linkedinHandle: "tajlink-traders",
     twitter: "https://x.com/tajlinktraders",
@@ -108,7 +108,7 @@ const DEFAULT_PRODUCTS = [
     featured: true,
     image: "assets/images/table-watch.jpg",
     description:
-      "A signature Tajlink Traders creation from Agra. Turned from fine marble into a graceful column pedestal topped with an antique brass bezel and Roman numeral dial, hand-painted in crimson, emerald, and gold Mughal floral motifs with delicate jewel accents.",
+      "A signature Tajlink Handicraft creation from Agra. Turned from fine marble into a graceful column pedestal topped with an antique brass bezel and Roman numeral dial, hand-painted in crimson, emerald, and gold Mughal floral motifs with delicate jewel accents.",
     specs: { Material: "Solid Marble & Brass Bezel", Craft: "Hand-Painted Mughal Meenakari", Height: "Approx. 6 Inches", Movement: "Silent Quartz Analog", Origin: "Agra, Uttar Pradesh" }
   },
   {
@@ -313,7 +313,7 @@ const DEFAULT_PRODUCTS = [
 
 const DEFAULT_REVIEWS = [
   { id: "rev-1", productId: "prod-flower-vase", author: "Ananya Verma", location: "New Delhi", rating: 5, title: "Exact Pietra Dura craftsmanship from Agra!", comment: "Ordered the inlaid Flower Base for our living room console and it exceeded every expectation. Triple-layered packaging with zero scratches.", date: "2026-11-18", verified: true, reply: "Thank you so much Ananya ji! Warm regards from Arif & our Agra workshop." },
-  { id: "rev-2", productId: "prod-table-watch", author: "Rajesh Malhotra", location: "Jaipur", rating: 5, title: "Ordered 25 pieces for corporate Diwali gifting", comment: "The hand-painted Table Watch is a conversation starter on every desk. Timely dispatch from Tajlink Traders.", date: "2026-10-29", verified: true, reply: "" },
+  { id: "rev-2", productId: "prod-table-watch", author: "Rajesh Malhotra", location: "Jaipur", rating: 5, title: "Ordered 25 pieces for corporate Diwali gifting", comment: "The hand-painted Table Watch is a conversation starter on every desk. Timely dispatch from Tajlink Handicraft.", date: "2026-10-29", verified: true, reply: "" },
   { id: "rev-3", productId: "prod-tealight-holder", author: "Meera Nair", location: "Bengaluru", rating: 5, title: "Magical warm glow at night", comment: "Light shines softly right through the carved petals—truly calming ambience.", date: "2026-12-02", verified: true, reply: "" },
   { id: "rev-4", productId: "prod-tea-coaster", author: "Sameer Khan", location: "Lucknow", rating: 4, title: "Sturdy and genuinely inlaid", comment: "Beautiful coasters with proper weight and smooth finish.", date: "2026-11-05", verified: true, reply: "Natural mineral veining is the hallmark of genuine marble—glad you love them!" },
   { id: "rev-5", productId: "prod-stone-plate", author: "Priya Deshmukh", location: "Mumbai", rating: 5, title: "Centerpiece worthy of a boutique gallery", comment: "Gifted the Taj Mahal inlay plate to friends moving abroad. Even the brass stand feels substantial.", date: "2026-12-10", verified: true, reply: "" },

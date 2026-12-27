@@ -1,5 +1,5 @@
 /* ==========================================================================
-   TAJLINK TRADERS — Interactive Storefront, Checkout, Reviews & Owner Studio
+   TAJLINK HANDICRAFT — Interactive Storefront, Checkout, Reviews & Owner Studio
    Backed by Node.js + SQLite WAL REST API with graceful offline fallback
    ========================================================================== */
 
@@ -607,7 +607,7 @@
           </div>
           <h4 class="review-title">${esc(r.title)}</h4>
           <p class="review-text">${esc(r.comment)}</p>
-          ${r.reply ? `<div class="review-reply"><strong>Tajlink Traders:</strong> ${esc(r.reply)}</div>` : ""}
+          ${r.reply ? `<div class="review-reply"><strong>Tajlink Handicraft:</strong> ${esc(r.reply)}</div>` : ""}
           <div class="review-footer">
             <span><strong style="color:var(--ink-inv);">${esc(r.author)}</strong>${r.location ? ` · ${esc(r.location)}` : ""} ${r.verified ? "· ✓ Verified" : ""}</span>
             <span>${esc(r.date || "")}</span>
@@ -711,7 +711,7 @@
                       </div>
                       <h5 class="review-title" style="margin:4px 0;">${esc(r.title)}</h5>
                       <p class="review-text">${esc(r.comment)}</p>
-                      ${r.reply ? `<div class="review-reply" style="margin-top:8px;"><strong>Tajlink Traders:</strong> ${esc(r.reply)}</div>` : ""}
+                      ${r.reply ? `<div class="review-reply" style="margin-top:8px;"><strong>Tajlink Handicraft:</strong> ${esc(r.reply)}</div>` : ""}
                       <div style="font-size:12px;color:var(--ink-muted);margin-top:6px;">— <strong>${esc(r.author)}</strong>${r.location ? `, ${esc(r.location)}` : ""} ${r.verified ? "· ✓ Verified Buyer" : ""}</div>
                     </div>`
                   )
@@ -1217,7 +1217,7 @@
     } else if (checkoutStep === 2) {
       const methods = [
         { id: "Cash on Delivery (COD)", desc: "Pay in cash or UPI right when your parcel arrives safely." },
-        { id: "UPI / QR Instant", desc: "Pay via Google Pay, PhonePe, Paytm or BHIM UPI directly to Tajlink Traders." },
+        { id: "UPI / QR Instant", desc: "Pay via Google Pay, PhonePe, Paytm or BHIM UPI directly to Tajlink Handicraft." },
         { id: "Bank Transfer / NEFT", desc: "Ideal for wholesale & corporate bulk orders with GST invoice." }
       ];
       body.innerHTML = `${stepsHtml}
@@ -1871,7 +1871,7 @@
           const id = btn.dataset.stDel;
           const p = state.products.find((x) => x.id === id);
           if (!p) return;
-          if (!confirm(`Delete "${p.name}" from Tajlink Traders?`)) return;
+          if (!confirm(`Delete "${p.name}" from Tajlink Handicraft?`)) return;
           if (apiOnline && ownerToken) {
             try {
               await api(`/api/admin/products/${encodeURIComponent(id)}`, { method: "DELETE" });
@@ -2056,7 +2056,7 @@
             <div style="font-weight:600;color:var(--jade);margin-top:4px;">${esc(r.title)}</div>
             <p style="margin:3px 0 8px;color:var(--ink-soft);">${esc(r.comment)}</p>
             <div style="display:flex;gap:0.45rem;">
-              <input type="text" class="input-clean" style="flex:1;padding:6px 10px;" placeholder="Write Tajlink Traders reply..." value="${esc(r.reply || "")}" data-rev-reply-inp="${esc(r.id)}" />
+              <input type="text" class="input-clean" style="flex:1;padding:6px 10px;" placeholder="Write Tajlink Handicraft reply..." value="${esc(r.reply || "")}" data-rev-reply-inp="${esc(r.id)}" />
               <button class="btn btn-xs btn-primary" data-rev-reply-save="${esc(r.id)}">Save Reply</button>
             </div>
           </div>`;
@@ -2269,7 +2269,7 @@
         reader.readAsText(file);
       };
       $("#resetDemoBtn").onclick = async () => {
-        if (!confirm("Reset catalog, prices, orders, and settings back to original Tajlink Traders defaults?")) return;
+        if (!confirm("Reset catalog, prices, orders, and settings back to original Tajlink Handicraft defaults?")) return;
         if (apiOnline && ownerToken) {
           try {
             const dash = await api("/api/admin/reset", { method: "POST" });

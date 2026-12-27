@@ -1,5 +1,5 @@
 /* ==========================================================================
-   TAJLINK TRADERS — SQLite Database Layer (WAL Mode · ACID Transactions)
+   TAJLINK HANDICRAFT — SQLite Database Layer (WAL Mode · ACID Transactions)
    Uses Node.js built-in node:sqlite (zero external dependencies)
    ========================================================================== */
 

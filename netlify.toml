@@ -1,5 +1,5 @@
 # ==========================================================================
-# Tajlink Traders — Netlify Deployment Configuration
+# Tajlink Handicraft — Netlify Deployment Configuration
 # Copies only public frontend assets to dist/ (keeps server.js & DB private)
 # ==========================================================================
 

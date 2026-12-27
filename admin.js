@@ -1,5 +1,5 @@
 /* ==========================================================================
-   TAJLINK TRADERS — Dedicated /admin Seller Dashboard Logic
+   TAJLINK HANDICRAFT — Dedicated /admin Seller Dashboard Logic
    Password-protected via /api/auth/login (scrypt + Bearer session tokens)
    ========================================================================== */
 
@@ -150,7 +150,7 @@
   }
 
   function updateChrome() {
-    $("#sbBrandName").textContent = dash.settings.businessName || "Tajlink Traders";
+    $("#sbBrandName").textContent = dash.settings.businessName || "Tajlink Handicraft";
     const srv = dash.server || {};
     $("#adminServerMeta").textContent = `${srv.engine || "SQLite WAL"} · Uptime ${srv.uptimeSeconds || 0}s · Cache hits ${srv.cacheHits || 0} · RAM ${srv.memoryRssMb || 0} MB`;
 
@@ -268,7 +268,7 @@
                   const cleanPhone = String(o.customer.phone || "").replace(/\D/g, "");
                   const waPhone = cleanPhone.length === 10 ? "91" + cleanPhone : cleanPhone;
                   const waMsg = encodeURIComponent(
-                    `Hello ${o.customer.name}, update from ${dash.settings.businessName || "Tajlink Traders"} for order ${o.id}:\nStatus: ${o.status}${o.trackingNumber ? `\nCourier: ${o.courier || "Standard"}\nTracking No: ${o.trackingNumber}` : ""}`
+                    `Hello ${o.customer.name}, update from ${dash.settings.businessName || "Tajlink Handicraft"} for order ${o.id}:\nStatus: ${o.status}${o.trackingNumber ? `\nCourier: ${o.courier || "Standard"}\nTracking No: ${o.trackingNumber}` : ""}`
                   );
                   return `
                   <article class="order-card" data-oid="${esc(o.id)}">
@@ -885,7 +885,7 @@
               <div style="font-weight:700;color:var(--jade);margin:6px 0 3px;">${esc(r.title)}</div>
               <p style="margin:0 0 0.75rem;color:var(--ink-soft);font-size:13.5px;">${esc(r.comment)}</p>
               <div style="display:flex;gap:0.5rem;">
-                <input class="input-clean" style="flex:1;" data-rrep="${esc(r.id)}" value="${esc(r.reply || "")}" placeholder="Write Tajlink Traders reply..." />
+                <input class="input-clean" style="flex:1;" data-rrep="${esc(r.id)}" value="${esc(r.reply || "")}" placeholder="Write Tajlink Handicraft reply..." />
                 <button class="btn btn-xs btn-primary" data-rsave="${esc(r.id)}">Save Reply</button>
               </div>
             </div>`;

@@ -1,5 +1,5 @@
 /* ==========================================================================
-   TAJLINK TRADERS — Serve Uploaded Product Images from Netlify Blobs
+   TAJLINK HANDICRAFT — Serve Uploaded Product Images from Netlify Blobs
    Route: /uploads/:key (falls back to static files if present)
    ========================================================================== */
 

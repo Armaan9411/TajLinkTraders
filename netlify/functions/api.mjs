@@ -1,5 +1,5 @@
 /* ==========================================================================
-   TAJLINK TRADERS — Netlify Serverless REST API (/api/*)
+   TAJLINK HANDICRAFT — Netlify Serverless REST API (/api/*)
    Backed by Netlify Database (Postgres) + Netlify Blobs (Image Uploads)
    ========================================================================== */
 

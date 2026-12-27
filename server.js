@@ -1,5 +1,5 @@
 /* ==========================================================================
-   TAJLINK TRADERS — High-Performance Production HTTP & REST API Server
+   TAJLINK HANDICRAFT — High-Performance Production HTTP & REST API Server
    Features:
    - SQLite WAL database (ACID transactions, atomic stock decrement)
    - In-memory response caching + ETag / 304 Not Modified for storefront reads
@@ -694,7 +694,7 @@ if (require.main === module) {
 
   server.listen(PORT, HOST, () => {
     console.log(`=========================================================`);
-    console.log(`  Tajlink Traders Server running!`);
+    console.log(`  Tajlink Handicraft Server running!`);
     console.log(`  Storefront : http://localhost:${PORT}`);
     console.log(`  Admin Page : http://localhost:${PORT}/admin`);
     console.log(`  Health API : http://localhost:${PORT}/api/health`);
