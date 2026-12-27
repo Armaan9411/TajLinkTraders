@@ -1248,13 +1248,29 @@
 
             ${
               checkoutDraft.paymentMethod === "UPI / QR Instant"
-                ? `<div class="upi-preview">
-                    <div style="width:70px;height:70px;background:#fff;border:1px solid var(--line);border-radius:8px;display:grid;place-items:center;font-size:11px;font-weight:700;color:var(--jade);text-align:center;">UPI<br/>QR</div>
-                    <div style="font-size:12.5px;">
-                      <strong>UPI ID: tajlinktraders@okaxis</strong>
-                      <div style="color:var(--ink-muted);">Payable: <strong>${formatMoney(totals.total)}</strong> · Confirmation shared on WhatsApp by Arif.</div>
-                    </div>
-                  </div>`
+                ? (() => {
+                    const upiId = state.settings.upiId || "tajlinktraders@okaxis";
+                    const upiQr = state.settings.upiQrImage || "";
+                    const upiNote = state.settings.upiNote || "Scan with Google Pay, PhonePe, Paytm or BHIM UPI.";
+                    const owner = state.settings.ownerName || "Arif";
+                    return `<div class="upi-preview" style="align-items:center;flex-wrap:wrap;">
+                      <div style="width:${upiQr ? "148px" : "76px"};height:${upiQr ? "148px" : "76px"};background:#fff;border:1px solid var(--line-strong);border-radius:10px;display:grid;place-items:center;overflow:hidden;flex-shrink:0;">
+                        ${
+                          upiQr
+                            ? `<img src="${esc(upiQr)}" alt="UPI Payment QR" style="width:100%;height:100%;object-fit:contain;" />`
+                            : `<span style="font-size:11px;font-weight:700;color:var(--jade);text-align:center;">UPI<br/>QR</span>`
+                        }
+                      </div>
+                      <div style="font-size:13px;flex:1;min-width:190px;">
+                        <div style="display:flex;align-items:center;gap:0.45rem;flex-wrap:wrap;">
+                          <strong>UPI ID: ${esc(upiId)}</strong>
+                          <button type="button" class="btn btn-xs btn-outline" id="copyUpiIdBtn" style="padding:2px 8px;font-size:11px;">Copy</button>
+                        </div>
+                        <div style="color:var(--ink-soft);margin-top:4px;">Payable: <strong>${formatMoney(totals.total)}</strong></div>
+                        <div style="color:var(--ink-muted);font-size:12px;margin-top:3px;">${esc(upiNote)} Confirmation shared on WhatsApp by ${esc(owner)}.</div>
+                      </div>
+                    </div>`;
+                  })()
                 : ""
             }
 
@@ -1276,6 +1292,14 @@
           renderCheckout();
         };
       });
+      const copyUpi = $("#copyUpiIdBtn");
+      if (copyUpi) {
+        copyUpi.onclick = () => {
+          const id = state.settings.upiId || "tajlinktraders@okaxis";
+          navigator.clipboard?.writeText(id).catch(() => {});
+          toast(`Copied UPI ID: ${id}`);
+        };
+      }
       $("#placeOrderBtn").onclick = () => placeOrder(items, totals);
     }
   }

@@ -975,6 +975,37 @@
           <div class="form-group"><label>Promo Discount (%)</label><input type="number" name="promoDiscountPercent" class="input-clean" value="${esc(s.promoDiscountPercent)}" /></div>
           <div class="form-group"><label>Instagram Handle</label><input name="instagramHandle" class="input-clean" value="${esc(soc.instagramHandle || "")}" /></div>
           <div class="form-group"><label>Instagram URL</label><input name="instagram" class="input-clean" value="${esc(soc.instagram || "")}" /></div>
+
+          <div class="form-group full" style="background:var(--bg-warm);padding:14px;border-radius:12px;border:1px solid rgba(184,145,70,0.45);">
+            <label style="font-size:13.5px;color:var(--jade);font-weight:700;margin-bottom:8px;display:block;">UPI Payment QR &amp; ID (shown at checkout)</label>
+            <div style="display:flex;gap:1rem;align-items:center;flex-wrap:wrap;margin-bottom:0.75rem;">
+              <div style="width:112px;height:112px;border-radius:10px;border:1px solid var(--line-strong);background:#fff;display:grid;place-items:center;overflow:hidden;flex-shrink:0;">
+                ${
+                  s.upiQrImage
+                    ? `<img id="admUpiQrPrev" src="${esc(imgSrc(s.upiQrImage))}" alt="UPI QR Preview" style="width:100%;height:100%;object-fit:contain;" />`
+                    : `<span id="admUpiQrPrevEmpty" style="font-size:11px;color:var(--ink-muted);text-align:center;padding:8px;">No QR uploaded</span><img id="admUpiQrPrev" src="" alt="UPI QR Preview" style="width:100%;height:100%;object-fit:contain;" hidden />`
+                }
+              </div>
+              <div style="flex:1;min-width:220px;display:flex;flex-direction:column;gap:0.5rem;">
+                <input type="file" id="admUpiQrFile" accept="image/*" />
+                <input type="text" name="upiQrImage" id="admUpiQrUrl" class="input-clean" value="${esc(s.upiQrImage || "")}" placeholder="Or paste UPI QR image URL..." />
+                <div style="display:flex;gap:0.45rem;flex-wrap:wrap;">
+                  <button type="button" class="btn btn-xs btn-danger" id="admClearUpiQrBtn">Remove QR Image</button>
+                </div>
+              </div>
+            </div>
+            <div class="form-grid">
+              <div class="form-group">
+                <label>UPI ID (shown beside QR)</label>
+                <input name="upiId" class="input-clean" value="${esc(s.upiId || "tajlinktraders@okaxis")}" placeholder="yourname@okaxis" />
+              </div>
+              <div class="form-group">
+                <label>Checkout Payment Note</label>
+                <input name="upiNote" class="input-clean" value="${esc(s.upiNote || "Scan with Google Pay, PhonePe, Paytm or BHIM UPI.")}" placeholder="Instructions shown below QR..." />
+              </div>
+            </div>
+          </div>
+
           <div class="form-group full" style="background:var(--brass-soft);padding:12px;border-radius:10px;">
             <label>New Admin Password / PIN (leave blank to keep current — min 4 chars)</label>
             <input type="password" name="newOwnerPin" class="input-clean" placeholder="Enter new strong password or PIN..." />
@@ -987,6 +1018,42 @@
         </form>
       </div>
     `;
+
+    const setQrPreview = (url) => {
+      const img = $("#admUpiQrPrev");
+      const empty = $("#admUpiQrPrevEmpty");
+      if (url) {
+        img.src = imgSrc(url);
+        img.hidden = false;
+        if (empty) empty.hidden = true;
+      } else {
+        img.src = "";
+        img.hidden = true;
+        if (empty) empty.hidden = false;
+      }
+    };
+
+    $("#admUpiQrUrl").oninput = (e) => setQrPreview(e.target.value.trim());
+
+    $("#admClearUpiQrBtn").onclick = () => {
+      $("#admUpiQrUrl").value = "";
+      setQrPreview("");
+      toast("QR removed — click Save Settings to apply.");
+    };
+
+    $("#admUpiQrFile").onchange = async (e) => {
+      const f = e.target.files[0];
+      if (!f) return;
+      try {
+        const dataUrl = await resizeImageToDataUrl(f, 800, 0.92);
+        const uploaded = await api("/api/admin/upload", { method: "POST", body: { dataUrl } });
+        $("#admUpiQrUrl").value = uploaded.url;
+        setQrPreview(uploaded.url);
+        toast("UPI QR uploaded! Click Save Settings to publish.");
+      } catch (err) {
+        toast(err.message);
+      }
+    };
 
     $("#admSettingsForm").onsubmit = async (e) => {
       e.preventDefault();
@@ -1003,6 +1070,9 @@
         shippingFee: Number(fd.get("shippingFee")) || 120,
         promoCode: fd.get("promoCode").trim().toUpperCase(),
         promoDiscountPercent: Number(fd.get("promoDiscountPercent")) || 0,
+        upiId: fd.get("upiId").trim(),
+        upiQrImage: fd.get("upiQrImage").trim(),
+        upiNote: fd.get("upiNote").trim(),
         socials: { ...soc, instagramHandle: fd.get("instagramHandle").trim(), instagram: fd.get("instagram").trim() }
       };
       const np = fd.get("newOwnerPin").trim();

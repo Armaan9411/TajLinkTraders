@@ -23,6 +23,9 @@ window.TAJLINK_DEFAULT_SETTINGS = {
   ownerPin: "1234",
   promoCode: "TAJ10",
   promoDiscountPercent: 10,
+  upiId: "tajlinktraders@okaxis",
+  upiQrImage: "",
+  upiNote: "Scan with Google Pay, PhonePe, Paytm or BHIM UPI.",
   socials: {
     instagram: "https://instagram.com/tajlinktraders",
     instagramHandle: "@tajlinktraders",
