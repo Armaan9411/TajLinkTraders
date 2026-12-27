@@ -527,16 +527,15 @@
 
             ${p.moq > 1 ? `<div class="moq-note">MOQ: ${p.moq} ${esc(p.unit || "Piece")}s (Wholesale)</div>` : ""}
 
-            ${
-              isOwnerMode
-                ? `<div class="inline-price-editor">
+            ${isOwnerMode
+            ? `<div class="inline-price-editor">
                      <span style="font-size:11px;font-weight:700;color:#6f5015;">₹</span>
                      <input type="number" min="1" step="1" value="${esc(p.price)}" data-inline-price="${esc(p.id)}" aria-label="Edit price for ${esc(p.name)}" />
                      <button class="btn btn-xs btn-primary" data-save-inline="${esc(p.id)}">Save</button>
                      <button class="btn btn-xs btn-outline" data-edit-prod="${esc(p.id)}" title="Edit full product">Edit</button>
                    </div>`
-                : ""
-            }
+            : ""
+          }
 
             <div class="card-actions">
               <button class="btn btn-sm btn-primary" data-add-cart="${esc(p.id)}" ${p.stock <= 0 ? "disabled" : ""}>
@@ -575,16 +574,16 @@
       </div>
       <div class="rating-bars">
         ${[5, 4, 3, 2, 1]
-          .map((star) => {
-            const cnt = stats.dist[star - 1];
-            const pct = stats.count ? Math.round((cnt / stats.count) * 100) : 0;
-            return `<div class="rbar-row">
+        .map((star) => {
+          const cnt = stats.dist[star - 1];
+          const pct = stats.count ? Math.round((cnt / stats.count) * 100) : 0;
+          return `<div class="rbar-row">
               <span>${star} ★</span>
               <div class="rbar-track"><div class="rbar-fill" style="width:${pct}%"></div></div>
               <span>${cnt}</span>
             </div>`;
-          })
-          .join("")}
+        })
+        .join("")}
       </div>
       <div>
         <div style="font-size:12px;text-transform:uppercase;letter-spacing:0.1em;color:var(--brass-light);margin-bottom:4px;">Trust Score</div>
@@ -625,13 +624,13 @@
     );
     $("#faqList").innerHTML = list.length
       ? list
-          .map(
-            (f, i) => `<details class="faq-item" ${i === 0 && !q ? "open" : ""}>
+        .map(
+          (f, i) => `<details class="faq-item" ${i === 0 && !q ? "open" : ""}>
               <summary>${esc(f.q)}</summary>
               <div class="faq-answer">${esc(f.a)}</div>
             </details>`
-          )
-          .join("")
+        )
+        .join("")
       : `<div class="empty-state"><h4>No matching help topics</h4><p>Use the Direct Message tab below to ask Arif directly.</p></div>`;
   }
 
@@ -689,8 +688,8 @@
 
           <table class="specs-table">
             ${Object.entries(p.specs || {})
-              .map(([k, v]) => `<tr><td>${esc(k.replace(/([A-Z])/g, " $1").trim())}</td><td>${esc(v)}</td></tr>`)
-              .join("")}
+        .map(([k, v]) => `<tr><td>${esc(k.replace(/([A-Z])/g, " $1").trim())}</td><td>${esc(v)}</td></tr>`)
+        .join("")}
           </table>
         </div>
       </div>
@@ -700,11 +699,10 @@
       <div style="display:grid;grid-template-columns:1.1fr 0.9fr;gap:1.75rem;" class="pd-reviews-wrap">
         <div>
           <h4 style="font-family:var(--font-display);font-size:24px;color:var(--jade);margin:0 0 0.85rem;">Customer Reviews (${reviews.length})</h4>
-          ${
-            reviews.length
-              ? reviews
-                  .map(
-                    (r) => `<div class="review-card-light">
+          ${reviews.length
+        ? reviews
+          .map(
+            (r) => `<div class="review-card-light">
                       <div style="display:flex;justify-content:space-between;align-items:center;">
                         <span class="stars-row">${starsStr(r.rating)}</span>
                         <span style="font-size:11.5px;color:var(--ink-muted);">${esc(r.date || "")}</span>
@@ -714,10 +712,10 @@
                       ${r.reply ? `<div class="review-reply" style="margin-top:8px;"><strong>Tajlink Handicraft:</strong> ${esc(r.reply)}</div>` : ""}
                       <div style="font-size:12px;color:var(--ink-muted);margin-top:6px;">— <strong>${esc(r.author)}</strong>${r.location ? `, ${esc(r.location)}` : ""} ${r.verified ? "· ✓ Verified Buyer" : ""}</div>
                     </div>`
-                  )
-                  .join("")
-              : `<p style="color:var(--ink-muted);font-size:13.5px;">No reviews yet for this product. Share your thoughts on the right!</p>`
-          }
+          )
+          .join("")
+        : `<p style="color:var(--ink-muted);font-size:13.5px;">No reviews yet for this product. Share your thoughts on the right!</p>`
+      }
         </div>
         <div class="order-box">
           <h4 style="font-family:var(--font-display);font-size:22px;color:var(--jade);margin:0 0 0.7rem;">Write a Review</h4>
@@ -1081,10 +1079,10 @@
       <div class="order-box">
         <h4 style="font-family:var(--font-display);font-size:22px;color:var(--jade);margin:0 0 0.8rem;">Order Summary</h4>
         ${items
-          .map((item) => {
-            const p = state.products.find((x) => x.id === item.id);
-            if (!p) return "";
-            return `<div style="display:flex;gap:0.65rem;align-items:center;margin-bottom:0.65rem;font-size:13px;">
+        .map((item) => {
+          const p = state.products.find((x) => x.id === item.id);
+          if (!p) return "";
+          return `<div style="display:flex;gap:0.65rem;align-items:center;margin-bottom:0.65rem;font-size:13px;">
               <img src="${esc(p.image)}" alt="" style="width:46px;height:46px;border-radius:8px;object-fit:cover;background:var(--bg-warm);" />
               <div style="flex:1;">
                 <div style="font-weight:600;color:var(--ink);">${esc(p.name)}</div>
@@ -1092,8 +1090,8 @@
               </div>
               <strong>${formatMoney(p.price * item.qty)}</strong>
             </div>`;
-          })
-          .join("")}
+        })
+        .join("")}
         <hr style="border:none;border-top:1px solid var(--line);margin:0.8rem 0;" />
         <div class="summary-row"><span>Subtotal</span><span>${formatMoney(totals.subtotal)}</span></div>
         ${totals.discount ? `<div class="summary-row" style="color:var(--ok);"><span>Promo (${esc(state.promoApplied)})</span><span>− ${formatMoney(totals.discount)}</span></div>` : ""}
@@ -1116,10 +1114,10 @@
             <div style="font-size:12px;font-weight:600;color:var(--ink-muted);margin-bottom:0.4rem;">Saved Addresses — click to fill:</div>
             <div style="display:flex;gap:0.5rem;flex-wrap:wrap;">
               ${state.savedAddresses
-                .map(
-                  (a, idx) => `<button type="button" class="btn btn-xs btn-outline" data-use-addr="${idx}">${esc(a.type)} · ${esc(a.city)} (${esc(a.pincode)})</button>`
-                )
-                .join("")}
+          .map(
+            (a, idx) => `<button type="button" class="btn btn-xs btn-outline" data-use-addr="${idx}">${esc(a.type)} · ${esc(a.city)} (${esc(a.pincode)})</button>`
+          )
+          .join("")}
             </div>
           </div>`
         : "";
@@ -1235,31 +1233,29 @@
 
             <h4 style="font-family:var(--font-display);font-size:22px;color:var(--jade);margin:0 0 0.7rem;">Choose Payment Method</h4>
             ${methods
-              .map(
-                (m) => `<label class="pay-option ${checkoutDraft.paymentMethod === m.id ? "selected" : ""}">
+          .map(
+            (m) => `<label class="pay-option ${checkoutDraft.paymentMethod === m.id ? "selected" : ""}">
                   <input type="radio" name="payMethod" value="${esc(m.id)}" ${checkoutDraft.paymentMethod === m.id ? "checked" : ""} style="margin-top:3px;" />
                   <div>
                     <div style="font-weight:600;font-size:14px;color:var(--jade);">${esc(m.id)}</div>
                     <div style="font-size:12.5px;color:var(--ink-muted);">${esc(m.desc)}</div>
                   </div>
                 </label>`
-              )
-              .join("")}
+          )
+          .join("")}
 
-            ${
-              checkoutDraft.paymentMethod === "UPI / QR Instant"
-                ? (() => {
-                    const upiId = state.settings.upiId || "tajlinktraders@okaxis";
-                    const upiQr = state.settings.upiQrImage || "";
-                    const upiNote = state.settings.upiNote || "Scan with Google Pay, PhonePe, Paytm or BHIM UPI.";
-                    const owner = state.settings.ownerName || "Arif";
-                    return `<div class="upi-preview" style="align-items:center;flex-wrap:wrap;">
+            ${checkoutDraft.paymentMethod === "UPI / QR Instant"
+          ? (() => {
+            const upiId = state.settings.upiId || "tajlinkhandicraft@okaxis";
+            const upiQr = state.settings.upiQrImage || "";
+            const upiNote = state.settings.upiNote || "Scan with Google Pay, PhonePe, Paytm or BHIM UPI.";
+            const owner = state.settings.ownerName || "Arif";
+            return `<div class="upi-preview" style="align-items:center;flex-wrap:wrap;">
                       <div style="width:${upiQr ? "148px" : "76px"};height:${upiQr ? "148px" : "76px"};background:#fff;border:1px solid var(--line-strong);border-radius:10px;display:grid;place-items:center;overflow:hidden;flex-shrink:0;">
-                        ${
-                          upiQr
-                            ? `<img src="${esc(upiQr)}" alt="UPI Payment QR" style="width:100%;height:100%;object-fit:contain;" />`
-                            : `<span style="font-size:11px;font-weight:700;color:var(--jade);text-align:center;">UPI<br/>QR</span>`
-                        }
+                        ${upiQr
+                ? `<img src="${esc(upiQr)}" alt="UPI Payment QR" style="width:100%;height:100%;object-fit:contain;" />`
+                : `<span style="font-size:11px;font-weight:700;color:var(--jade);text-align:center;">UPI<br/>QR</span>`
+              }
                       </div>
                       <div style="font-size:13px;flex:1;min-width:190px;">
                         <div style="display:flex;align-items:center;gap:0.45rem;flex-wrap:wrap;">
@@ -1270,9 +1266,9 @@
                         <div style="color:var(--ink-muted);font-size:12px;margin-top:3px;">${esc(upiNote)} Confirmation shared on WhatsApp by ${esc(owner)}.</div>
                       </div>
                     </div>`;
-                  })()
-                : ""
-            }
+          })()
+          : ""
+        }
 
             <div style="display:flex;justify-content:space-between;gap:0.75rem;margin-top:1.1rem;flex-wrap:wrap;">
               <button class="btn btn-outline" id="chkBack1Btn">← Back to Address</button>
@@ -1295,8 +1291,8 @@
       const copyUpi = $("#copyUpiIdBtn");
       if (copyUpi) {
         copyUpi.onclick = () => {
-          const id = state.settings.upiId || "tajlinktraders@okaxis";
-          navigator.clipboard?.writeText(id).catch(() => {});
+          const id = state.settings.upiId || "tajlinkhandicraft@okaxis";
+          navigator.clipboard?.writeText(id).catch(() => { });
           toast(`Copied UPI ID: ${id}`);
         };
       }
@@ -1503,10 +1499,10 @@
           <thead><tr><th>Item</th><th>Qty</th><th>Rate</th><th style="text-align:right;">Amount</th></tr></thead>
           <tbody>
             ${o.items
-              .map(
-                (i) => `<tr><td>${esc(i.name)}</td><td>${i.qty}</td><td>₹${i.price}</td><td style="text-align:right;">₹${(i.price * i.qty).toLocaleString("en-IN")}</td></tr>`
-              )
-              .join("")}
+        .map(
+          (i) => `<tr><td>${esc(i.name)}</td><td>${i.qty}</td><td>₹${i.price}</td><td style="text-align:right;">₹${(i.price * i.qty).toLocaleString("en-IN")}</td></tr>`
+        )
+        .join("")}
           </tbody>
         </table>
         <div style="max-width:260px;margin-left:auto;font-size:13px;">
@@ -1667,8 +1663,8 @@
     if (activeAccountTab === "orders") {
       content.innerHTML = state.orders.length
         ? state.orders
-            .map(
-              (o) => `<div class="order-box" style="margin-bottom:0.85rem;">
+          .map(
+            (o) => `<div class="order-box" style="margin-bottom:0.85rem;">
                 <div style="display:flex;justify-content:space-between;align-items:center;gap:0.5rem;margin-bottom:6px;flex-wrap:wrap;">
                   <strong style="color:var(--jade);">${esc(o.id)}</strong>
                   <div style="display:flex;gap:0.35rem;">
@@ -1685,14 +1681,14 @@
                   <button class="btn btn-xs btn-outline" data-open-invoice="${esc(o.id)}">Invoice</button>
                 </div>
               </div>`
-            )
-            .join("")
+          )
+          .join("")
         : `<div class="empty-state"><h4>No orders yet</h4><p>Once you purchase a product, track it and download invoices here.</p></div>`;
     } else if (activeAccountTab === "addresses") {
       content.innerHTML = state.savedAddresses.length
         ? state.savedAddresses
-            .map(
-              (a, i) => `<div class="order-box" style="margin-bottom:0.75rem;font-size:13px;">
+          .map(
+            (a, i) => `<div class="order-box" style="margin-bottom:0.75rem;font-size:13px;">
                 <div style="display:flex;justify-content:space-between;align-items:center;">
                   <span class="badge-chip badge-jade">${esc(a.type)}</span>
                   <button class="btn btn-xs btn-danger" data-del-addr="${i}">Delete</button>
@@ -1701,8 +1697,8 @@
                 <div>${esc(a.line1)}${a.area ? ", " + esc(a.area) : ""}</div>
                 <div>${esc(a.city)}, ${esc(a.state)} — <strong>${esc(a.pincode)}</strong></div>
               </div>`
-            )
-            .join("")
+          )
+          .join("")
         : `<div class="empty-state"><h4>No saved addresses</h4><p>Addresses submitted during checkout are saved automatically here.</p></div>`;
       $$("[data-del-addr]", content).forEach((b) => {
         b.onclick = () => {
@@ -1715,8 +1711,8 @@
     } else {
       content.innerHTML = state.tickets.length
         ? state.tickets
-            .map(
-              (t) => `<div class="order-box" style="margin-bottom:0.75rem;font-size:13px;">
+          .map(
+            (t) => `<div class="order-box" style="margin-bottom:0.75rem;font-size:13px;">
                 <div style="display:flex;justify-content:space-between;gap:0.5rem;">
                   <strong>${esc(t.id)} · ${esc(t.type.toUpperCase())}</strong>
                   <span class="badge-chip ${t.status === "Resolved" ? "badge-ok" : "badge-warn"}">${esc(t.status)}</span>
@@ -1724,8 +1720,8 @@
                 <div style="font-weight:600;margin-top:4px;color:var(--jade);">${esc(t.subject)}</div>
                 <div style="color:var(--ink-soft);font-size:12.5px;margin-top:2px;">${esc(t.message)}</div>
               </div>`
-            )
-            .join("")
+          )
+          .join("")
         : `<div class="empty-state"><h4>No submitted tickets</h4><p>Your feedback, complaints, and custom quotes appear here.</p></div>`;
     }
   }
@@ -1820,8 +1816,8 @@
             </thead>
             <tbody>
               ${state.products
-                .map(
-                  (p) => `<tr>
+          .map(
+            (p) => `<tr>
                     <td>
                       <div class="admin-prod-cell">
                         <img src="${esc(p.image)}" alt="" onerror="this.src='assets/images/placeholder-marble.svg'" />
@@ -1834,8 +1830,8 @@
                     <td>
                       <select class="select-clean" style="padding:5px 7px;font-size:12px;max-width:155px;" data-st-cat="${esc(p.id)}">
                         ${getEditableCategories()
-                          .map((c) => `<option value="${esc(c.id)}" ${p.category === c.id ? "selected" : ""}>${esc(c.label)}</option>`)
-                          .join("")}
+                .map((c) => `<option value="${esc(c.id)}" ${p.category === c.id ? "selected" : ""}>${esc(c.label)}</option>`)
+                .join("")}
                       </select>
                     </td>
                     <td><input type="number" min="1" class="price-edit-input" value="${esc(p.price)}" data-st-price="${esc(p.id)}" /></td>
@@ -1850,8 +1846,8 @@
                       </div>
                     </td>
                   </tr>`
-                )
-                .join("")}
+          )
+          .join("")}
             </tbody>
           </table>
         </div>
@@ -1932,21 +1928,20 @@
             </thead>
             <tbody>
               ${state.categories
-                .map((c, idx) => {
-                  const isAll = c.id === "all";
-                  const count = isAll
-                    ? state.products.length
-                    : state.products.filter((p) => p.category === c.id).length;
-                  return `<tr>
+          .map((c, idx) => {
+            const isAll = c.id === "all";
+            const count = isAll
+              ? state.products.length
+              : state.products.filter((p) => p.category === c.id).length;
+            return `<tr>
                     <td>
-                      ${
-                        isAll
-                          ? `<span class="badge-chip badge-brass">Pinned</span>`
-                          : `<div style="display:flex;gap:4px;">
+                      ${isAll
+                ? `<span class="badge-chip badge-brass">Pinned</span>`
+                : `<div style="display:flex;gap:4px;">
                               <button class="cat-move-btn" type="button" data-cat-move="${esc(c.id)}" data-dir="-1" ${idx <= 1 ? "disabled" : ""} title="Move Up">↑</button>
                               <button class="cat-move-btn" type="button" data-cat-move="${esc(c.id)}" data-dir="1" ${idx >= state.categories.length - 1 ? "disabled" : ""} title="Move Down">↓</button>
                             </div>`
-                      }
+              }
                     </td>
                     <td>
                       <input type="text" class="input-clean" style="padding:6px 10px;width:100%;max-width:280px;" value="${esc(c.label)}" data-cat-label="${esc(c.id)}" aria-label="Category name for ${esc(c.label)}" />
@@ -1956,16 +1951,15 @@
                     <td>
                       <div style="display:flex;gap:0.35rem;">
                         <button class="btn btn-xs btn-primary" type="button" data-cat-save="${esc(c.id)}">Save Name</button>
-                        ${
-                          isAll
-                            ? ""
-                            : `<button class="btn btn-xs btn-danger" type="button" data-cat-del="${esc(c.id)}" ${editableCats.length <= 1 ? "disabled" : ""}>Delete</button>`
-                        }
+                        ${isAll
+                ? ""
+                : `<button class="btn btn-xs btn-danger" type="button" data-cat-del="${esc(c.id)}" ${editableCats.length <= 1 ? "disabled" : ""}>Delete</button>`
+              }
                       </div>
                     </td>
                   </tr>`;
-                })
-                .join("")}
+          })
+          .join("")}
             </tbody>
           </table>
         </div>
@@ -1996,8 +1990,8 @@
     } else if (activeStudioTab === "orders") {
       box.innerHTML = state.orders.length
         ? state.orders
-            .map(
-              (o) => `<div class="order-box" style="margin-bottom:0.85rem;">
+          .map(
+            (o) => `<div class="order-box" style="margin-bottom:0.85rem;">
                 <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.6rem;">
                   <div>
                     <strong style="color:var(--jade);font-size:15px;">${esc(o.id)}</strong>
@@ -2006,13 +2000,13 @@
                   <div style="display:flex;align-items:center;gap:0.45rem;flex-wrap:wrap;">
                     <select class="select-clean" style="padding:5px 8px;font-size:12px;" data-order-status="${esc(o.id)}" title="Order Status">
                       ${["Placed", "Packed", "Shipped", "Delivered", "Cancelled", "Refunded"]
-                        .map((st) => `<option ${o.status === st ? "selected" : ""}>${st}</option>`)
-                        .join("")}
+                .map((st) => `<option ${o.status === st ? "selected" : ""}>${st}</option>`)
+                .join("")}
                     </select>
                     <select class="select-clean" style="padding:5px 8px;font-size:12px;" data-order-pay="${esc(o.id)}" title="Payment Status">
                       ${["Pending", "Paid", "Failed", "Refunded"]
-                        .map((ps) => `<option ${(o.paymentStatus || "Pending") === ps ? "selected" : ""}>Pay: ${ps}</option>`)
-                        .join("")}
+                .map((ps) => `<option ${(o.paymentStatus || "Pending") === ps ? "selected" : ""}>Pay: ${ps}</option>`)
+                .join("")}
                     </select>
                     <button class="btn btn-xs btn-outline" data-open-invoice="${esc(o.id)}">Invoice</button>
                   </div>
@@ -2037,8 +2031,8 @@
                   <button class="btn btn-xs btn-primary" data-order-save="${esc(o.id)}">Save Order</button>
                 </div>
               </div>`
-            )
-            .join("")
+          )
+          .join("")
         : `<div class="empty-state"><h4>No orders yet</h4></div>`;
 
       $$("[data-order-save]", box).forEach((btn) => {
@@ -2133,8 +2127,8 @@
     } else if (activeStudioTab === "tickets") {
       box.innerHTML = state.tickets.length
         ? state.tickets
-            .map(
-              (t) => `<div class="order-box" style="margin-bottom:0.75rem;font-size:13px;">
+          .map(
+            (t) => `<div class="order-box" style="margin-bottom:0.75rem;font-size:13px;">
                 <div style="display:flex;justify-content:space-between;align-items:center;gap:0.6rem;flex-wrap:wrap;">
                   <div><span class="badge-chip badge-jade">${esc(t.type)}</span> <strong>${esc(t.id)}</strong> · ${esc(t.name)} (${esc(t.email)}${t.phone ? ", " + esc(t.phone) : ""})</div>
                   <select class="select-clean" style="padding:5px 8px;font-size:12px;" data-ticket-status="${esc(t.id)}">
@@ -2144,8 +2138,8 @@
                 <div style="font-weight:600;color:var(--jade);margin-top:6px;">${esc(t.subject)}${t.orderId ? ` · Order ${esc(t.orderId)}` : ""}</div>
                 <p style="margin:3px 0 0;color:var(--ink-soft);">${esc(t.message)}</p>
               </div>`
-            )
-            .join("")
+          )
+          .join("")
         : `<div class="empty-state"><h4>No feedback or complaints yet</h4></div>`;
 
       $$("[data-ticket-status]", box).forEach((s) => {
@@ -2345,21 +2339,21 @@
     const p = productId
       ? state.products.find((x) => x.id === productId)
       : {
-          name: "",
-          subtitle: "",
-          category: (getEditableCategories()[0] || { id: "decor" }).id,
-          price: 500,
-          mrp: 750,
-          unit: "Piece",
-          moq: 1,
-          stock: 25,
-          sku: "TLT-" + Math.floor(100 + Math.random() * 900),
-          badge: "New",
-          featured: true,
-          image: "assets/images/fruit-bowl.jpg",
-          description: "",
-          specs: { Material: "White Makrana Marble", Origin: "Agra, Uttar Pradesh" }
-        };
+        name: "",
+        subtitle: "",
+        category: (getEditableCategories()[0] || { id: "decor" }).id,
+        price: 500,
+        mrp: 750,
+        unit: "Piece",
+        moq: 1,
+        stock: 25,
+        sku: "TLT-" + Math.floor(100 + Math.random() * 900),
+        badge: "New",
+        featured: true,
+        image: "assets/images/fruit-bowl.jpg",
+        description: "",
+        specs: { Material: "White Makrana Marble", Origin: "Agra, Uttar Pradesh" }
+      };
     if (!p) return;
 
     $("#prodEditorTitle").textContent = productId ? `Edit Product — ${p.name}` : "Add New Product";
@@ -2382,8 +2376,8 @@
           <div style="display:flex;gap:0.4rem;align-items:center;">
             <select name="category" id="peCatSelect" class="select-clean" style="flex:1;">
               ${getEditableCategories()
-                .map((c) => `<option value="${esc(c.id)}" ${p.category === c.id ? "selected" : ""}>${esc(c.label)}</option>`)
-                .join("")}
+        .map((c) => `<option value="${esc(c.id)}" ${p.category === c.id ? "selected" : ""}>${esc(c.label)}</option>`)
+        .join("")}
             </select>
             <button type="button" class="btn btn-xs btn-outline" id="peToggleNewCatBtn" title="Add new category">+ New</button>
           </div>
@@ -2541,9 +2535,9 @@
     );
     $("#searchResultsList").innerHTML = list.length
       ? list
-          .slice(0, 8)
-          .map(
-            (p) => `<div style="display:flex;align-items:center;gap:0.8rem;padding:9px;border-radius:10px;border-bottom:1px solid var(--line);cursor:pointer;" data-open-prod="${esc(p.id)}" data-close-search="1">
+        .slice(0, 8)
+        .map(
+          (p) => `<div style="display:flex;align-items:center;gap:0.8rem;padding:9px;border-radius:10px;border-bottom:1px solid var(--line);cursor:pointer;" data-open-prod="${esc(p.id)}" data-close-search="1">
               <img src="${esc(p.image)}" alt="" style="width:50px;height:50px;border-radius:8px;object-fit:cover;background:var(--bg-warm);" onerror="this.src='assets/images/placeholder-marble.svg'" />
               <div style="flex:1;">
                 <div style="font-weight:600;color:var(--jade);">${esc(p.name)}</div>
@@ -2551,8 +2545,8 @@
               </div>
               <strong>${formatMoney(p.price)}</strong>
             </div>`
-          )
-          .join("")
+        )
+        .join("")
       : `<div class="empty-state"><p>No marble creations match "${esc(query)}".</p></div>`;
   }
 
@@ -2789,7 +2783,7 @@
     $("#liveOpenStudioBtn").onclick = () => openOwnerStudio();
     $("#liveExitOwnerBtn").onclick = async () => {
       if (apiOnline && ownerToken) {
-        await api("/api/auth/logout", { method: "POST" }).catch(() => {});
+        await api("/api/auth/logout", { method: "POST" }).catch(() => { });
       }
       setOwnerToken("");
       isOwnerMode = false;

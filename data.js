@@ -9,8 +9,8 @@ window.TAJLINK_DEFAULT_SETTINGS = {
   ownerName: "Arif",
   phone: "+91 98370 42180",
   whatsapp: "919837042180",
-  email: "arif@tajlinktraders.in",
-  supportEmail: "support@tajlinktraders.in",
+  email: "arif@tajlinkhandicraft.in",
+  supportEmail: "support@tajlinkhandicraft.in",
   address: "Tajganj Craft Enclave, Agra, Uttar Pradesh 282001, India",
   hours: "Mon – Sat · 9:30 AM – 7:30 PM IST",
   gstStatus: "GST Verified",
@@ -23,20 +23,20 @@ window.TAJLINK_DEFAULT_SETTINGS = {
   ownerPin: "1234",
   promoCode: "TAJ10",
   promoDiscountPercent: 10,
-  upiId: "tajlinktraders@okaxis",
+  upiId: "tajlinkhandicraft@okaxis",
   upiQrImage: "",
   upiNote: "Scan with Google Pay, PhonePe, Paytm or BHIM UPI.",
   socials: {
-    instagram: "https://instagram.com/tajlinktraders",
-    instagramHandle: "@tajlinktraders",
-    facebook: "https://facebook.com/tajlinktraders",
+    instagram: "https://instagram.com/tajlinkhandicraft",
+    instagramHandle: "@tajlinkhandicraft",
+    facebook: "https://facebook.com/tajlinkhandicraft",
     facebookHandle: "Tajlink Handicraft Agra",
     linkedin: "https://linkedin.com/company/tajlink-traders",
     linkedinHandle: "tajlink-traders",
-    twitter: "https://x.com/tajlinktraders",
-    twitterHandle: "@tajlinktraders",
-    youtube: "https://youtube.com/@tajlinktraders",
-    youtubeHandle: "@tajlinktraders"
+    twitter: "https://x.com/tajlinkhandicraft",
+    twitterHandle: "@tajlinkhandicraft",
+    youtube: "https://youtube.com/@tajlinkhandicraft",
+    youtubeHandle: "@tajlinkhandicraft"
   }
 };
 

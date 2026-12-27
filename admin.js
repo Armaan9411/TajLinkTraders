@@ -205,10 +205,10 @@
     const idx = STATUS_FLOW.indexOf(status);
     return `<div class="pipeline">
       ${STATUS_FLOW.map((step, i) => {
-        const cls = i < idx ? "done" : i === idx ? "current" : "";
-        const mark = i < idx ? "✓" : i === idx ? "●" : "○";
-        return `<div class="pipe-step ${cls}">${mark} ${step}</div>`;
-      }).join("")}
+      const cls = i < idx ? "done" : i === idx ? "current" : "";
+      const mark = i < idx ? "✓" : i === idx ? "●" : "○";
+      return `<div class="pipe-step ${cls}">${mark} ${step}</div>`;
+    }).join("")}
     </div>`;
   }
 
@@ -250,27 +250,26 @@
       <div class="admin-toolbar">
         <div class="status-pills">
           ${["all", ...ALL_ORDER_STATUSES]
-            .map((s) => {
-              const label = s === "all" ? `All (${dash.orders.length})` : `${s} (${dash.orders.filter((o) => o.status === s).length})`;
-              return `<button class="s-pill ${orderFilter === s ? "active" : ""}" data-ofilt="${esc(s)}">${esc(label)}</button>`;
-            })
-            .join("")}
+        .map((s) => {
+          const label = s === "all" ? `All (${dash.orders.length})` : `${s} (${dash.orders.filter((o) => o.status === s).length})`;
+          return `<button class="s-pill ${orderFilter === s ? "active" : ""}" data-ofilt="${esc(s)}">${esc(label)}</button>`;
+        })
+        .join("")}
         </div>
         <input type="search" class="input-clean" id="orderSearchInp" style="min-width:250px;" placeholder="Search Order ID, name, phone, PIN, tracking..." value="${esc(orderSearch)}" />
       </div>
 
       <div id="ordersListContainer">
-        ${
-          filtered.length
-            ? filtered
-                .map((o) => {
-                  const nextStep = getNextStatus(o.status);
-                  const cleanPhone = String(o.customer.phone || "").replace(/\D/g, "");
-                  const waPhone = cleanPhone.length === 10 ? "91" + cleanPhone : cleanPhone;
-                  const waMsg = encodeURIComponent(
-                    `Hello ${o.customer.name}, update from ${dash.settings.businessName || "Tajlink Handicraft"} for order ${o.id}:\nStatus: ${o.status}${o.trackingNumber ? `\nCourier: ${o.courier || "Standard"}\nTracking No: ${o.trackingNumber}` : ""}`
-                  );
-                  return `
+        ${filtered.length
+        ? filtered
+          .map((o) => {
+            const nextStep = getNextStatus(o.status);
+            const cleanPhone = String(o.customer.phone || "").replace(/\D/g, "");
+            const waPhone = cleanPhone.length === 10 ? "91" + cleanPhone : cleanPhone;
+            const waMsg = encodeURIComponent(
+              `Hello ${o.customer.name}, update from ${dash.settings.businessName || "Tajlink Handicraft"} for order ${o.id}:\nStatus: ${o.status}${o.trackingNumber ? `\nCourier: ${o.courier || "Standard"}\nTracking No: ${o.trackingNumber}` : ""}`
+            );
+            return `
                   <article class="order-card" data-oid="${esc(o.id)}">
                     <div class="order-card-head">
                       <div>
@@ -307,8 +306,8 @@
                       <div class="order-col">
                         <h5>Items (${o.items.reduce((s, i) => s + i.qty, 0)}) · ${esc(o.paymentMethod)}</h5>
                         ${o.items
-                          .map(
-                            (it) => `<div class="order-item-row">
+                .map(
+                  (it) => `<div class="order-item-row">
                               <img src="${esc(imgSrc(it.image))}" alt="" onerror="this.src='/assets/images/placeholder-marble.svg'" />
                               <div style="flex:1;min-width:0;">
                                 <div style="font-weight:600;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(it.name)}</div>
@@ -316,8 +315,8 @@
                               </div>
                               <strong>${money(it.price * it.qty)}</strong>
                             </div>`
-                          )
-                          .join("")}
+                )
+                .join("")}
                         <div style="border-top:1px solid var(--line);margin-top:6px;padding-top:6px;font-size:12px;color:var(--ink-soft);">
                           Subtotal ${money(o.subtotal)}
                           ${o.discount ? ` · Disc −${money(o.discount)}` : ""}
@@ -361,29 +360,27 @@
 
                     <div class="order-card-foot">
                       <div style="display:flex;align-items:center;gap:0.5rem;flex-wrap:wrap;">
-                        ${
-                          o.trackingNumber
-                            ? `<span class="track-badge">🚚 ${esc(o.courier || "Courier")}: <strong>${esc(o.trackingNumber)}</strong>
+                        ${o.trackingNumber
+                ? `<span class="track-badge">🚚 ${esc(o.courier || "Courier")}: <strong>${esc(o.trackingNumber)}</strong>
                                  <button type="button" data-copy="${esc(o.trackingNumber)}" title="Copy tracking number" style="font-size:12px;">⧉</button>
                                </span>`
-                            : `<span style="font-size:12px;color:var(--ink-muted);">No tracking number added yet</span>`
-                        }
+                : `<span style="font-size:12px;color:var(--ink-muted);">No tracking number added yet</span>`
+              }
                       </div>
                       <div style="display:flex;gap:0.45rem;flex-wrap:wrap;">
-                        ${
-                          nextStep
-                            ? `<button class="btn btn-xs btn-brass" data-oadvance="${esc(o.id)}" data-next="${esc(nextStep)}">Mark as ${esc(nextStep)} →</button>`
-                            : ""
-                        }
+                        ${nextStep
+                ? `<button class="btn btn-xs btn-brass" data-oadvance="${esc(o.id)}" data-next="${esc(nextStep)}">Mark as ${esc(nextStep)} →</button>`
+                : ""
+              }
                         <a class="btn btn-xs btn-outline" href="https://wa.me/${esc(waPhone)}?text=${waMsg}" target="_blank" rel="noopener">WhatsApp Update</a>
                         <button class="btn btn-xs btn-outline" data-oinvoice="${esc(o.id)}">Invoice</button>
                       </div>
                     </div>
                   </article>`;
-                })
-                .join("")
-            : `<div class="order-card empty-state"><h4>No matching orders</h4><p>Try clearing the filter or search query.</p></div>`
-        }
+          })
+          .join("")
+        : `<div class="order-card empty-state"><h4>No matching orders</h4><p>Try clearing the filter or search query.</p></div>`
+      }
       </div>
 
       <datalist id="courierList">
@@ -435,7 +432,7 @@
 
     $$("[data-copy]", box).forEach((btn) => {
       btn.onclick = () => {
-        navigator.clipboard?.writeText(btn.dataset.copy).catch(() => {});
+        navigator.clipboard?.writeText(btn.dataset.copy).catch(() => { });
         toast(`Copied tracking number: ${btn.dataset.copy}`);
       };
     });
@@ -503,14 +500,14 @@
           </thead>
           <tbody>
             ${list
-              .map((p) => {
-                const stBadge =
-                  p.stock <= 0
-                    ? `<span class="badge-chip badge-danger">Out of Stock</span>`
-                    : p.stock <= 5
-                      ? `<span class="badge-chip badge-warn">Low Stock</span>`
-                      : `<span class="badge-chip badge-ok">In Stock</span>`;
-                return `<tr>
+        .map((p) => {
+          const stBadge =
+            p.stock <= 0
+              ? `<span class="badge-chip badge-danger">Out of Stock</span>`
+              : p.stock <= 5
+                ? `<span class="badge-chip badge-warn">Low Stock</span>`
+                : `<span class="badge-chip badge-ok">In Stock</span>`;
+          return `<tr>
                   <td>
                     <div class="admin-prod-cell">
                       <img src="${esc(imgSrc(p.image))}" alt="" onerror="this.src='/assets/images/placeholder-marble.svg'" />
@@ -538,8 +535,8 @@
                     </div>
                   </td>
                 </tr>`;
-              })
-              .join("")}
+        })
+        .join("")}
           </tbody>
         </table>
       </div>
@@ -632,21 +629,21 @@
     const p = productId
       ? dash.products.find((x) => x.id === productId)
       : {
-          name: "",
-          subtitle: "",
-          category: (editableCats[0] || { id: "decor" }).id,
-          price: 500,
-          mrp: 750,
-          unit: "Piece",
-          moq: 1,
-          stock: 25,
-          sku: "TLT-" + Math.floor(100 + Math.random() * 900),
-          badge: "New",
-          featured: true,
-          image: "assets/images/fruit-bowl.jpg",
-          description: "",
-          specs: { Material: "White Makrana Marble", Craft: "Handcrafted in Agra", Origin: "Agra, Uttar Pradesh" }
-        };
+        name: "",
+        subtitle: "",
+        category: (editableCats[0] || { id: "decor" }).id,
+        price: 500,
+        mrp: 750,
+        unit: "Piece",
+        moq: 1,
+        stock: 25,
+        sku: "TLT-" + Math.floor(100 + Math.random() * 900),
+        badge: "New",
+        featured: true,
+        image: "assets/images/fruit-bowl.jpg",
+        description: "",
+        specs: { Material: "White Makrana Marble", Craft: "Handcrafted in Agra", Origin: "Agra, Uttar Pradesh" }
+      };
     if (!p) return;
 
     $("#admProdTitle").textContent = productId ? `Edit Product — ${p.name}` : "Add New Product";
@@ -795,10 +792,10 @@
           <thead><tr><th>Order</th><th>Category Name</th><th>Slug</th><th>Products</th><th>Actions</th></tr></thead>
           <tbody>
             ${dash.categories
-              .map((c, idx) => {
-                const isAll = c.id === "all";
-                const count = isAll ? dash.products.length : dash.products.filter((p) => p.category === c.id).length;
-                return `<tr>
+        .map((c, idx) => {
+          const isAll = c.id === "all";
+          const count = isAll ? dash.products.length : dash.products.filter((p) => p.category === c.id).length;
+          return `<tr>
                   <td>${isAll ? `<span class="badge-chip badge-brass">Pinned</span>` : `<div style="display:flex;gap:4px;"><button class="cat-move-btn" data-cmove="${esc(c.id)}" data-dir="-1" ${idx <= 1 ? "disabled" : ""}>↑</button><button class="cat-move-btn" data-cmove="${esc(c.id)}" data-dir="1" ${idx >= dash.categories.length - 1 ? "disabled" : ""}>↓</button></div>`}</td>
                   <td><input class="input-clean" style="padding:6px 10px;max-width:280px;width:100%;" data-clabel="${esc(c.id)}" value="${esc(c.label)}" /></td>
                   <td><code>${esc(c.id)}</code></td>
@@ -810,8 +807,8 @@
                     </div>
                   </td>
                 </tr>`;
-              })
-              .join("")}
+        })
+        .join("")}
           </tbody>
         </table>
       </div>
@@ -875,9 +872,9 @@
   function renderReviewsView(box) {
     box.innerHTML = dash.reviews.length
       ? dash.reviews
-          .map((r) => {
-            const p = dash.products.find((x) => x.id === r.productId);
-            return `<div class="order-card">
+        .map((r) => {
+          const p = dash.products.find((x) => x.id === r.productId);
+          return `<div class="order-card">
               <div style="display:flex;justify-content:space-between;align-items:center;gap:0.5rem;flex-wrap:wrap;">
                 <div><span class="stars-row">${"★".repeat(r.rating)}${"☆".repeat(5 - r.rating)}</span> <strong>${esc(r.author)}</strong>${r.location ? ` (${esc(r.location)})` : ""} · <em>${esc(p ? p.name : "Product")}</em></div>
                 <button class="btn btn-xs btn-danger" data-rdel="${esc(r.id)}">Delete</button>
@@ -889,8 +886,8 @@
                 <button class="btn btn-xs btn-primary" data-rsave="${esc(r.id)}">Save Reply</button>
               </div>
             </div>`;
-          })
-          .join("")
+        })
+        .join("")
       : `<div class="order-card empty-state"><h4>No reviews yet</h4></div>`;
 
     $$("[data-rsave]", box).forEach((b) => {
@@ -924,8 +921,8 @@
   function renderTicketsView(box) {
     box.innerHTML = dash.tickets.length
       ? dash.tickets
-          .map(
-            (t) => `<div class="order-card">
+        .map(
+          (t) => `<div class="order-card">
               <div style="display:flex;justify-content:space-between;align-items:center;gap:0.6rem;flex-wrap:wrap;">
                 <div><span class="badge-chip badge-jade">${esc(t.type)}</span> <strong>${esc(t.id)}</strong> · ${esc(t.name)} · ${esc(t.email)}${t.phone ? " · " + esc(t.phone) : ""}</div>
                 <select class="select-clean" style="padding:5px 8px;font-size:12.5px;" data-tstat="${esc(t.id)}">
@@ -935,8 +932,8 @@
               <div style="font-weight:700;color:var(--jade);margin-top:8px;">${esc(t.subject)}${t.orderId ? ` · Order ${esc(t.orderId)}` : ""}</div>
               <p style="margin:4px 0 0;color:var(--ink-soft);font-size:13.5px;">${esc(t.message)}</p>
             </div>`
-          )
-          .join("")
+        )
+        .join("")
       : `<div class="order-card empty-state"><h4>No feedback, complaints, or quotes yet</h4></div>`;
 
     $$("[data-tstat]", box).forEach((s) => {
@@ -980,11 +977,10 @@
             <label style="font-size:13.5px;color:var(--jade);font-weight:700;margin-bottom:8px;display:block;">UPI Payment QR &amp; ID (shown at checkout)</label>
             <div style="display:flex;gap:1rem;align-items:center;flex-wrap:wrap;margin-bottom:0.75rem;">
               <div style="width:112px;height:112px;border-radius:10px;border:1px solid var(--line-strong);background:#fff;display:grid;place-items:center;overflow:hidden;flex-shrink:0;">
-                ${
-                  s.upiQrImage
-                    ? `<img id="admUpiQrPrev" src="${esc(imgSrc(s.upiQrImage))}" alt="UPI QR Preview" style="width:100%;height:100%;object-fit:contain;" />`
-                    : `<span id="admUpiQrPrevEmpty" style="font-size:11px;color:var(--ink-muted);text-align:center;padding:8px;">No QR uploaded</span><img id="admUpiQrPrev" src="" alt="UPI QR Preview" style="width:100%;height:100%;object-fit:contain;" hidden />`
-                }
+                ${s.upiQrImage
+        ? `<img id="admUpiQrPrev" src="${esc(imgSrc(s.upiQrImage))}" alt="UPI QR Preview" style="width:100%;height:100%;object-fit:contain;" />`
+        : `<span id="admUpiQrPrevEmpty" style="font-size:11px;color:var(--ink-muted);text-align:center;padding:8px;">No QR uploaded</span><img id="admUpiQrPrev" src="" alt="UPI QR Preview" style="width:100%;height:100%;object-fit:contain;" hidden />`
+      }
               </div>
               <div style="flex:1;min-width:220px;display:flex;flex-direction:column;gap:0.5rem;">
                 <input type="file" id="admUpiQrFile" accept="image/*" />
@@ -997,7 +993,7 @@
             <div class="form-grid">
               <div class="form-group">
                 <label>UPI ID (shown beside QR)</label>
-                <input name="upiId" class="input-clean" value="${esc(s.upiId || "tajlinktraders@okaxis")}" placeholder="yourname@okaxis" />
+                <input name="upiId" class="input-clean" value="${esc(s.upiId || "tajlinkhandicraft@okaxis")}" placeholder="yourname@okaxis" />
               </div>
               <div class="form-group">
                 <label>Checkout Payment Note</label>
@@ -1198,7 +1194,7 @@
     };
 
     $("#adminLogoutBtn").onclick = async () => {
-      await api("/api/auth/logout", { method: "POST" }).catch(() => {});
+      await api("/api/auth/logout", { method: "POST" }).catch(() => { });
       setToken("");
       showAuthScreen();
     };

@@ -55,8 +55,8 @@ const DEFAULT_SETTINGS = {
   ownerName: "Arif",
   phone: "+91 98370 42180",
   whatsapp: "919837042180",
-  email: "arif@tajlinktraders.in",
-  supportEmail: "support@tajlinktraders.in",
+  email: "arif@tajlinkhandicraft.in",
+  supportEmail: "support@tajlinkhandicraft.in",
   address: "Tajganj Craft Enclave, Agra, Uttar Pradesh 282001, India",
   hours: "Mon – Sat · 9:30 AM – 7:30 PM IST",
   gstStatus: "GST Verified",
@@ -69,16 +69,16 @@ const DEFAULT_SETTINGS = {
   promoCode: "TAJ10",
   promoDiscountPercent: 10,
   socials: {
-    instagram: "https://instagram.com/tajlinktraders",
-    instagramHandle: "@tajlinktraders",
-    facebook: "https://facebook.com/tajlinktraders",
+    instagram: "https://instagram.com/tajlinkhandicraft",
+    instagramHandle: "@tajlinkhandicraft",
+    facebook: "https://facebook.com/tajlinkhandicraft",
     facebookHandle: "Tajlink Handicraft Agra",
     linkedin: "https://linkedin.com/company/tajlink-traders",
     linkedinHandle: "tajlink-traders",
-    twitter: "https://x.com/tajlinktraders",
-    twitterHandle: "@tajlinktraders",
-    youtube: "https://youtube.com/@tajlinktraders",
-    youtubeHandle: "@tajlinktraders"
+    twitter: "https://x.com/tajlinkhandicraft",
+    twitterHandle: "@tajlinkhandicraft",
+    youtube: "https://youtube.com/@tajlinkhandicraft",
+    youtubeHandle: "@tajlinkhandicraft"
   }
 };
 
@@ -475,7 +475,7 @@ export async function ensureSeeded(force = false) {
 
       await client.query("COMMIT");
     } catch (err) {
-      await client.query("ROLLBACK").catch(() => {});
+      await client.query("ROLLBACK").catch(() => { });
       throw err;
     } finally {
       client.release();
@@ -585,7 +585,7 @@ export async function updateSettings(patch) {
     usdRate: Math.max(1, Number(patch.usdRate ?? current.usdRate) || 84),
     promoCode: String(patch.promoCode ?? current.promoCode ?? "TAJ10").trim().toUpperCase(),
     promoDiscountPercent: Math.max(0, Math.min(90, Number(patch.promoDiscountPercent ?? current.promoDiscountPercent) || 0)),
-    upiId: String(patch.upiId ?? current.upiId ?? "tajlinktraders@okaxis").trim(),
+    upiId: String(patch.upiId ?? current.upiId ?? "tajlinkhandicraft@okaxis").trim(),
     upiQrImage: String(patch.upiQrImage ?? current.upiQrImage ?? "").trim(),
     upiNote: String(patch.upiNote ?? current.upiNote ?? "").trim(),
     socials: { ...(current.socials || {}), ...(patch.socials || {}) }
@@ -695,7 +695,7 @@ export async function reorderCategories(orderedIds) {
     }
     await client.query("COMMIT");
   } catch (err) {
-    await client.query("ROLLBACK").catch(() => {});
+    await client.query("ROLLBACK").catch(() => { });
     throw err;
   } finally {
     client.release();
@@ -718,7 +718,7 @@ export async function deleteCategory(id) {
     await client.query("COMMIT");
     return { deleted: id, reassignedTo: fallback, reassignedCount: upd.rowCount || 0 };
   } catch (err) {
-    await client.query("ROLLBACK").catch(() => {});
+    await client.query("ROLLBACK").catch(() => { });
     throw err;
   } finally {
     client.release();
@@ -944,7 +944,7 @@ export async function createOrder(payload) {
     await client.query("COMMIT");
     return getOrder(orderId);
   } catch (err) {
-    await client.query("ROLLBACK").catch(() => {});
+    await client.query("ROLLBACK").catch(() => { });
     throw err;
   } finally {
     client.release();
@@ -1026,7 +1026,7 @@ export async function updateOrder(orderId, patch = {}) {
     await client.query("COMMIT");
     return getOrder(orderId);
   } catch (err) {
-    await client.query("ROLLBACK").catch(() => {});
+    await client.query("ROLLBACK").catch(() => { });
     throw err;
   } finally {
     client.release();
@@ -1226,7 +1226,7 @@ export async function importAll(data) {
     }
     await client.query("COMMIT");
   } catch (err) {
-    await client.query("ROLLBACK").catch(() => {});
+    await client.query("ROLLBACK").catch(() => { });
     throw err;
   } finally {
     client.release();

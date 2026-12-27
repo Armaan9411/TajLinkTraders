@@ -550,7 +550,7 @@ class TajlinkDB {
       usdRate: Math.max(1, Number(patch.usdRate ?? current.usdRate) || 84),
       promoCode: String(patch.promoCode ?? current.promoCode ?? "TAJ10").trim().toUpperCase(),
       promoDiscountPercent: Math.max(0, Math.min(90, Number(patch.promoDiscountPercent ?? current.promoDiscountPercent) || 0)),
-      upiId: String(patch.upiId ?? current.upiId ?? "tajlinktraders@okaxis").trim(),
+      upiId: String(patch.upiId ?? current.upiId ?? "tajlinkhandicraft@okaxis").trim(),
       upiQrImage: String(patch.upiQrImage ?? current.upiQrImage ?? "").trim(),
       upiNote: String(patch.upiNote ?? current.upiNote ?? "").trim(),
       socials: {

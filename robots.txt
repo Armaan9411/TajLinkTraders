@@ -4,4 +4,4 @@ Disallow: /admin
 Disallow: /admin/
 Disallow: /api/
 
-Sitemap: https://tajlinktraders.netlify.app/sitemap.xml
+Sitemap: https://tajlinkhandicraft.netlify.app/sitemap.xml
