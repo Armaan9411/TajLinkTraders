@@ -9,30 +9,10 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=2" />
+  <link rel="stylesheet" href="styles.css?v=4" />
   <link rel="stylesheet" href="effects.css?v=3" />
 </head>
 <body>
-
-  <!-- Announcement / Heritage Topbar -->
-  <div class="topbar">
-    <div class="container topbar-inner">
-      <div class="topbar-left">
-        <span id="tbLocation">Agra, Uttar Pradesh</span>
-        <span class="topbar-dot" aria-hidden="true"></span>
-        <span id="tbGst">GST Verified</span>
-        <span class="topbar-dot" aria-hidden="true"></span>
-        <span id="tbYears">7+ Years of Craft</span>
-        <span class="topbar-dot" aria-hidden="true"></span>
-        <span>Use code <strong>TAJ10</strong> for 10% off</span>
-      </div>
-      <div class="topbar-right">
-        <a class="topbar-link" id="tbPhone" href="tel:+919837042180">Call: +91 98370 42180</a>
-        <a class="topbar-link" id="tbEmail" href="mailto:arif@tajlinktraders.in">Email Us</a>
-        <div class="topbar-socials" id="tbSocials" aria-label="Social media handles"></div>
-      </div>
-    </div>
-  </div>
 
   <!-- Owner Mode Live Banner (shown when Owner Studio editing is unlocked) -->
   <div class="owner-live-bar" id="ownerLiveBar" hidden>
@@ -518,6 +498,7 @@
         <a href="#support" data-hub-jump="complaint" data-close-nav="mobileMenuOverlay">File a Complaint</a>
         <a href="#support" data-hub-jump="contact" data-close-nav="mobileMenuOverlay">Contact Us</a>
         <hr style="border:none;border-top:1px solid var(--line);width:100%;" />
+        <button class="btn btn-outline" id="mobileWishlistBtn">Saved Wishlist</button>
         <button class="btn btn-outline" id="mobileAccountBtn">My Account &amp; Orders</button>
         <button class="btn btn-brass" id="mobileOwnerBtn">Owner Studio (Edit Prices)</button>
       </div>
@@ -673,7 +654,7 @@
   </div>
 
   <script src="data.js"></script>
-  <script src="app.js"></script>
+  <script src="app.js?v=4"></script>
   <script src="effects.js?v=3"></script>
 </body>
 </html>

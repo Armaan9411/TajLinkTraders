@@ -207,9 +207,6 @@
     $("#headerBrandName").textContent = s.businessName;
     $("#footerBrandName").textContent = s.businessName;
     $("#contactCardTitle").textContent = s.businessName;
-    $("#tbLocation").textContent = "Agra, Uttar Pradesh";
-    $("#tbGst").textContent = s.gstStatus;
-    $("#tbYears").textContent = `${s.yearsActive}+ Years of Craft`;
     $("#statYears").textContent = `${s.yearsActive}+ yrs`;
     $("#aboutYearsBig").textContent = `${s.yearsActive}+`;
     $("#aboutOwnerName").textContent = s.ownerName;
@@ -217,8 +214,6 @@
     $("#contactOwner").textContent = `${s.ownerName} (Founder & Proprietor)`;
 
     const telHref = "tel:" + s.phone.replace(/[^+\d]/g, "");
-    $("#tbPhone").textContent = `Call: ${s.phone}`;
-    $("#tbPhone").href = telHref;
     $("#contactPhoneLink").textContent = s.phone;
     $("#contactPhoneLink").href = telHref;
     $("#contactCallBtn").href = telHref;
@@ -226,7 +221,6 @@
     $("#footerPhone").href = telHref;
 
     const mailHref = "mailto:" + s.email;
-    $("#tbEmail").href = mailHref;
     $("#contactEmailLink").textContent = s.email;
     $("#contactEmailLink").href = mailHref;
     $("#contactSupportEmail").textContent = s.supportEmail;
@@ -252,10 +246,6 @@
       { key: "twitter", url: soc.twitter, handle: soc.twitterHandle || "X", label: "X" },
       { key: "youtube", url: soc.youtube, handle: soc.youtubeHandle || "YouTube", label: "YouTube" }
     ].filter((e) => e.url);
-
-    $("#tbSocials").innerHTML = entries
-      .map((e) => `<a href="${esc(e.url)}" target="_blank" rel="noopener" title="${esc(e.label + ': ' + e.handle)}" aria-label="${esc(e.label)}">${socialSvg(e.key)}</a>`)
-      .join("");
 
     $("#contactSocialPills").innerHTML = entries
       .map((e) => `<a class="social-pill" href="${esc(e.url)}" target="_blank" rel="noopener">${socialSvg(e.key)}<span>${esc(e.handle)}</span></a>`)
@@ -2715,6 +2705,14 @@
       closeModal("mobileMenuOverlay");
       openAccountDrawer();
     };
+    const mobWish = $("#mobileWishlistBtn");
+    if (mobWish) {
+      mobWish.onclick = () => {
+        closeModal("mobileMenuOverlay");
+        renderWishlist();
+        openModal("wishlistOverlay");
+      };
+    }
 
     $("#openMobileMenuBtn").onclick = () => openModal("mobileMenuOverlay");
     $("#openOwnerBtn").onclick = requestOwnerAccess;
