@@ -8,6 +8,7 @@ import { getStore } from "@netlify/blobs";
 import {
   HttpError,
   ensureSeeded,
+  getPublicSettings,
   getStorefrontSnapshot,
   getDashboardData,
   listProducts,
