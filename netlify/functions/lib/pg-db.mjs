@@ -35,6 +35,19 @@ function toIso(val) {
   return val instanceof Date ? val.toISOString() : String(val);
 }
 
+const ORDER_ID_ALPHABET = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ";
+
+function generateOrderId() {
+  const d = new Date();
+  const ymd = `${d.getUTCFullYear()}${String(d.getUTCMonth() + 1).padStart(2, "0")}${String(d.getUTCDate()).padStart(2, "0")}`;
+  const bytes = crypto.randomBytes(6);
+  let suffix = "";
+  for (let i = 0; i < 6; i++) {
+    suffix += ORDER_ID_ALPHABET[bytes[i] % ORDER_ID_ALPHABET.length];
+  }
+  return `TLH-${ymd}-${suffix}`;
+}
+
 function parseJsonSafe(raw, fallback) {
   if (raw == null || raw === "") return fallback;
   if (typeof raw !== "string") return raw;
@@ -1047,7 +1060,12 @@ export async function createOrder(payload, authUser = null) {
     const threshold = Number(settings.freeShippingThreshold) || 1500;
     const shipping = afterDisc >= threshold ? 0 : Number(settings.shippingFee) || 120;
     const total = afterDisc + shipping;
-    const orderId = `TLT-${String(Date.now()).slice(-6)}${Math.floor(10 + Math.random() * 89)}`;
+    let orderId = generateOrderId();
+    for (let attempt = 0; attempt < 10; attempt++) {
+      const dup = await client.query("SELECT 1 FROM orders WHERE id = $1", [orderId]);
+      if (!dup.rows.length) break;
+      orderId = generateOrderId();
+    }
     const nowIso = new Date().toISOString();
     const historyJson = JSON.stringify([{ status: "Order Placed", at: nowIso, note: "Order placed by customer" }]);
 

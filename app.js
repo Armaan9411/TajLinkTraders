@@ -763,6 +763,11 @@
     cb.textContent = cartCount;
     cb.hidden = cartCount === 0;
 
+    const fabCart = $("#fabCartBtn");
+    const fabBadge = $("#fabCartBadge");
+    if (fabCart) fabCart.hidden = cartCount === 0;
+    if (fabBadge) fabBadge.textContent = cartCount;
+
     const wb = $("#wishlistCount");
     wb.textContent = state.wishlist.length;
     wb.hidden = state.wishlist.length === 0;
@@ -1693,7 +1698,13 @@
         return;
       }
     } else {
-      const orderId = "TLT-" + String(Date.now()).slice(-6);
+      const d = new Date();
+      const ymd = `${d.getUTCFullYear()}${String(d.getUTCMonth() + 1).padStart(2, "0")}${String(d.getUTCDate()).padStart(2, "0")}`;
+      const alpha = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ";
+      const randBytes = new Uint8Array(6);
+      (window.crypto || { getRandomValues: (a) => a.forEach((_, i) => (a[i] = Math.floor(Math.random() * 256))) }).getRandomValues(randBytes);
+      const suffix = Array.from(randBytes, (b) => alpha[b % alpha.length]).join("");
+      const orderId = `TLH-${ymd}-${suffix}`;
       const enrichedItems = items.map((it) => {
         const p = state.products.find((x) => x.id === it.id);
         if (p) p.stock = Math.max(0, (Number(p.stock) || 0) - it.qty);
@@ -3079,6 +3090,8 @@
       openModal("wishlistOverlay");
     };
     $("#openCartBtn").onclick = openCartDrawer;
+    const fabCartBtn = $("#fabCartBtn");
+    if (fabCartBtn) fabCartBtn.onclick = openCartDrawer;
     $("#openAccountBtn").onclick = () => {
       openCustomerAuthModal(
         "Sign in with Google",

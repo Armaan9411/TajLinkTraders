@@ -1750,6 +1750,46 @@ a {
   transform: scale(1.08);
 }
 
+.fab-cart {
+  position: relative;
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  background: var(--jade);
+  color: var(--ink-inv);
+  border: 2px solid var(--brass-light);
+  display: grid;
+  place-items: center;
+  box-shadow: 0 10px 26px rgba(18, 41, 35, 0.36);
+  transition: transform var(--transition), background var(--transition);
+  animation: fabCartPop 0.28s cubic-bezier(0.22, 1.35, 0.36, 1);
+}
+.fab-cart:hover {
+  transform: scale(1.08);
+  background: var(--jade-hover);
+}
+.fab-cart-badge {
+  position: absolute;
+  top: -4px;
+  right: -4px;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: var(--brass-light);
+  color: var(--bg-deep);
+  font-size: 11px;
+  font-weight: 800;
+  display: grid;
+  place-items: center;
+  border: 2px solid var(--jade);
+  line-height: 1;
+}
+@keyframes fabCartPop {
+  0% { opacity: 0; transform: scale(0.5); }
+  100% { opacity: 1; transform: scale(1); }
+}
+
 /* ---------- Drawers & Modals ---------- */
 .overlay {
   position: fixed;
@@ -2226,8 +2266,8 @@ a {
   .hero-float-card { left: 8px; right: 8px; bottom: 10px; max-width: none; }
   .hero-mini-badge { right: 8px; top: 10px; font-size: 11px; padding: 7px 12px; }
   .about-stamp { right: 8px; bottom: 8px; padding: 12px 16px; }
-  .floating-actions { right: 14px; bottom: 14px; }
-  .fab-wa { width: 48px; height: 48px; }
+  .floating-actions { right: 14px; left: auto; bottom: 14px; }
+  .fab-wa, .fab-cart { width: 48px; height: 48px; }
 }
 
 @media print {

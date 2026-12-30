@@ -51,7 +51,7 @@
   <link
     href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
     rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=5" />
+  <link rel="stylesheet" href="styles.css?v=9" />
   <link rel="stylesheet" href="effects.css?v=3" />
 </head>
 
@@ -592,7 +592,7 @@
     </div>
   </footer>
 
-  <!-- Floating WhatsApp Quick Order -->
+  <!-- Floating WhatsApp Quick Order & Persistent Cart Bag Button -->
   <div class="floating-actions">
     <a class="fab-wa" id="fabWaLink" href="#" target="_blank" rel="noopener"
       title="Chat on WhatsApp with Tajlink Handicraft" aria-label="Chat on WhatsApp">
@@ -601,6 +601,13 @@
           d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm0 18a8 8 0 0 1-4.1-1.1l-.3-.2-3 .8.8-2.9-.2-.3A8 8 0 1 1 12 20zm4.4-5.9c-.2-.1-1.4-.7-1.6-.8s-.4-.1-.6.1-.7.8-.8 1-.3.2-.5.1a6.5 6.5 0 0 1-3.2-2.8c-.2-.4.2-.4.7-1.2.1-.2 0-.3 0-.4s-.6-1.4-.8-1.9-.4-.4-.6-.4h-.5a1 1 0 0 0-.7.3 2.9 2.9 0 0 0-.9 2.2c0 1.3.9 2.5 1 2.7s1.8 2.8 4.4 3.9a5.8 5.8 0 0 0 2.6.6 2.2 2.2 0 0 0 1.5-1c.2-.5.2-1 .1-1.1z" />
       </svg>
     </a>
+    <button type="button" class="fab-cart" id="fabCartBtn" title="Open Shopping Bag" aria-label="Open Shopping Bag" hidden>
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M6 7h12l1 13H5L6 7z" />
+        <path d="M9 7a3 3 0 0 1 6 0" />
+      </svg>
+      <span class="fab-cart-badge" id="fabCartBadge">0</span>
+    </button>
   </div>
 
   <!-- Toast Notification Stack -->
@@ -826,7 +833,7 @@
   </div>
 
   <script src="data.js"></script>
-  <script src="app.js?v=6"></script>
+  <script src="app.js?v=8"></script>
   <script src="effects.js?v=3"></script>
 </body>
 

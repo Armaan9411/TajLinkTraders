@@ -17,6 +17,25 @@ const fs = require("node:fs");
 const path = require("node:path");
 const zlib = require("node:zlib");
 const crypto = require("node:crypto");
+
+// Auto-load local .env file (never overrides existing environment variables)
+(function loadLocalEnv() {
+  const envPath = path.join(__dirname, ".env");
+  if (!fs.existsSync(envPath)) return;
+  for (const line of fs.readFileSync(envPath, "utf8").split(/\r?\n/)) {
+    const trimmed = line.trim();
+    if (!trimmed || trimmed.startsWith("#")) continue;
+    const eq = trimmed.indexOf("=");
+    if (eq <= 0) continue;
+    const key = trimmed.slice(0, eq).trim();
+    let val = trimmed.slice(eq + 1).trim();
+    if ((val.startsWith('"') && val.endsWith('"')) || (val.startsWith("'") && val.endsWith("'"))) {
+      val = val.slice(1, -1);
+    }
+    if (process.env[key] === undefined) process.env[key] = val;
+  }
+})();
+
 const { TajlinkDB, HttpError } = require("./db");
 const {
   OAUTH_COOKIE_NAME,
@@ -510,12 +529,14 @@ function createServer(options = {}) {
       const cookieState = cookies[OAUTH_COOKIE_NAME] || "";
 
       if (!code || !state || !cookieState || !timingSafeEqualStr(state, cookieState)) {
+        console.error("[Google OAuth Callback] Missing/mismatched code or state cookie", { hasCode: Boolean(code), hasState: Boolean(state), hasCookieState: Boolean(cookieState) });
         sendRedirect(res, appendQueryParam("/", "auth", "error"), [clearOAuthCookie]);
         return;
       }
 
       const stored = db.consumeOAuthState(sha256Hex(state));
       if (!stored) {
+        console.error("[Google OAuth Callback] OAuth state not found or expired in DB");
         sendRedirect(res, appendQueryParam("/", "auth", "error"), [clearOAuthCookie]);
         return;
       }
@@ -540,7 +561,8 @@ function createServer(options = {}) {
           secure: secureCookie
         });
         sendRedirect(res, appendQueryParam(stored.returnTo, "auth", "success"), [clearOAuthCookie, sessionCookie]);
-      } catch {
+      } catch (err) {
+        console.error("[Google OAuth Callback Error]", err?.response?.data || err?.message || err);
         sendRedirect(res, appendQueryParam(stored.returnTo, "auth", "error"), [clearOAuthCookie]);
       }
       return;
